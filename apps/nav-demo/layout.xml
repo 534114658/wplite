@@ -1,0 +1,37 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  左栏导航 + 可滚动参数栏的验证界面。
+  验证三件事：
+    1. ListBox 选中态（含双向绑定：选中项写回 ViewModel.page）
+    2. ScrollViewer 裁剪 + 滚轮（参数卡超出视口，滚轮可滚）
+    3. 主题切换后滚动条/选中态配色跟着变
+-->
+<Window title="导航与滚动 · WpfLite" width="620" height="820">
+  <VStack padding="20" spacing="10">
+
+    <TextBlock text="左栏导航 + 滚动参数栏" fontSize="18" bold="true"/>
+    <TextBlock text="{Binding Path=status}" fontSize="12" foreground="#86868B"/>
+
+    <GroupBox caption="导航（ListBox，选中写回 ViewModel）" padding="10" spacing="6">
+      <ListBox
+               selectedIndex="{Binding Path=page, Mode=TwoWay}" itemHeight="28" padding="4"><Item text="测速"/><Item text="Canny 抓边"/><Item text="灰度化"/><Item text="抓顶点"/><Item text="抓圆"/><Item text="Pin 测量"/><Item text="形状匹配"/><Item text="关于"/></ListBox>
+    </GroupBox>
+
+    <GroupBox caption="可滚动参数栏（滚轮滚动 / 右侧滚动条）" padding="12">
+      <ScrollViewer height="210">
+        <VStack spacing="8">
+          <Slider caption="间隔" unit="px" minimum="1" maximum="200" step="1" value="20" decimals="0"/>
+          <Slider caption="梯度阈值" minimum="1" maximum="255" step="1" value="80" decimals="0"/>
+          <Slider caption="最小长度" unit="px" minimum="1" maximum="500" step="1" value="50" decimals="0"/>
+          <Slider caption="平滑系数" minimum="0" maximum="9" step="1" value="3" decimals="0"/>
+          <CheckBox caption="忽略极性（从亮到暗 / 从暗到亮都算）" checked="true"/>
+          <TextBox caption="第几条边（1~10）" numeric="true" minimum="1" maximum="10" decimals="0" text="1"/>
+          <TextBlock text="↑ 内容超过视口时滚轮滚动，超出部分被裁剪" fontSize="12"/>
+        </VStack>
+      </ScrollViewer>
+    </GroupBox>
+
+    <TextBlock text="{Binding Path=summary}" fontSize="12"/>
+
+  </VStack>
+</Window>

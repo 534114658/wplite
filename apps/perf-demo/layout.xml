@@ -1,0 +1,18 @@
+﻿<Window title="P8 虚拟化列表 · WpfLite" width="760" height="620">
+  <VStack padding="16" spacing="10">
+
+    <TextBlock text="{Binding Path=status}" fontSize="13"/>
+    <TextBlock text="滚动下面的列表：1000 行只画可视区那十几行（日志 [perf] 每帧实际绘制行数）" fontSize="11"/>
+
+    <HStack spacing="8">
+      <Button text="1000 行" command="Set1000"/>
+      <Button text="10000 行" command="Set10000"/>
+      <Button text="清空" command="Clear"/>
+    </HStack>
+
+    <ScrollViewer height="420">
+      <ListBox id="bigList" itemHeight="34"/>
+    </ScrollViewer>
+
+  </VStack>
+</Window>

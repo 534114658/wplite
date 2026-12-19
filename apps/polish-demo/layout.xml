@@ -1,0 +1,37 @@
+﻿<Window title="P9 提示 / 遮罩 · WpfLite" width="700" height="700" theme="ocean-blue">
+  <VStack padding="18" spacing="14">
+
+    <TextBlock text="① 鼠标停在下排按钮上 0.6 秒 → 弹出提示框" fontSize="13"/>
+    <TextBlock text="② 点「打开模态遮罩」→ 底层变灰、点空白处关闭" fontSize="13"/>
+
+    <HStack spacing="10">
+      <Button text="保存" tooltip="保存当前参数到 profiles/default.xml"/>
+      <Button text="重置" tooltip="恢复出厂默认值（不可撤销）"/>
+      <Button text="导出" tooltip="导出为 CSV 或 PNG"/>
+    </HStack>
+
+    <TextBlock text="给 GroupBox 写一次 tooltip，里面所有控件共用（沿父链向上找）：" fontSize="11"/>
+
+    <GroupBox caption="曝光参数" tooltip="这一组控制相机的曝光与增益，改动会立即下发到相机">
+      <Slider caption="曝光" unit="EV" minimum="-3" maximum="3" step="0.1" value="0"/>
+      <Slider caption="增益" unit="dB" minimum="0" maximum="24" step="0.5" value="6"/>
+    </GroupBox>
+
+    <HStack spacing="10">
+      <Button text="打开模态遮罩" command="ShowModal"/>
+      <Button text="关闭遮罩" command="HideModal"/>
+    </HStack>
+
+    <TextBlock text="③ 卡片投影（DrawShadow 原语：多层渐扩圆角，替代 WPF DropShadowEffect）" fontSize="12"/>
+    <HStack spacing="16">
+      <StatCard caption="有投影（shadow=true）" value="1284" unit="fps" hint="blur 10 / offsetY 3" width="200" height="90" shadow="true"/>
+      <StatCard caption="无投影（默认）" value="8.4" unit="ms" hint="对照组" width="200" height="90"/>
+      <StatCard caption="强投影" value="99.2" unit="%" hint="blur 16 / offsetY 5" width="200" height="90"
+                shadow="true" shadowBlur="16" shadowOffsetY="5"/>
+    </HStack>
+    <TextBlock id="status" text="{Binding Path=status}" fontSize="11"/>
+
+    <ModalOverlay id="overlay"/>
+
+  </VStack>
+</Window>

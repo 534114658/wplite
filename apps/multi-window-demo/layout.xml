@@ -1,0 +1,11 @@
+﻿<Window title="多窗口示例" width="480" height="360">
+  <VStack padding="24" spacing="14">
+    <TextBlock text="多窗口 / 模态对话框" fontSize="18" bold="true"/>
+    <TextBlock text="① 点下面的按钮打开一个模态窗口（主窗口会被禁用）" fontSize="12" foreground="#86868B"/>
+    <TextBlock text="② 关掉对话框后主窗口恢复可交互" fontSize="12" foreground="#86868B"/>
+    <Separator/>
+    <Button id="btnDialog" text="打开模态对话框"/>
+    <Button id="btnSecond" text="再开一个独立窗口（非模态）"/>
+    <TextBlock id="status" text="等待操作…" fontSize="12"/>
+  </VStack>
+</Window>

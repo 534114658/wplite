@@ -1,0 +1,43 @@
+﻿<Window title="仪表盘控件族 · WpfLite" width="900" height="680" theme="ocean-blue">
+  <VStack padding="18" spacing="14">
+
+    <TextBlock text="指标卡片 / 状态灯（StatCard + StatusLight）" fontSize="13"/>
+
+    <HStack spacing="12">
+      <StatCard id="cardThroughput" caption="吞吐量" value="{Binding Path=cardThroughput}" unit="fps" hint="{Binding Path=cardThroughputHint}" width="200"/>
+      <StatCard id="cardLatency" caption="平均延迟" value="{Binding Path=cardLatency}" unit="ms" hint="{Binding Path=cardLatencyHint}" width="200"/>
+      <StatCard id="cardFrames" caption="已处理帧数" value="32,751" hint="本次会话累计" width="200"/>
+    </HStack>
+
+    <HStack spacing="10">
+      <StatusLight text="相机在线" status="ok"/>
+      <StatusLight text="磁盘使用 82%" status="warn"/>
+      <StatusLight text="算法超时 3 次" status="error"/>
+      <StatusLight text="未连接 PLC" status="idle"/>
+    </HStack>
+
+    <TextBlock text="环形仪表 + 进度环（Gauge / ProgressRing，均复用 StrokeAnnulus）" fontSize="13"/>
+
+    <HStack spacing="24">
+      <Gauge id="gaugeCpu" caption="CPU" unit="%" minimum="0" maximum="100" value="62" decimals="0" width="150" height="150"/>
+      <Gauge id="gaugeMem" caption="内存" unit="%" minimum="0" maximum="100" value="38" decimals="0" width="150" height="150"/>
+      <ProgressRing id="ringTask" value="0.75" width="90" height="90"/>
+      <ProgressRing id="ringInit" value="0.2" width="90" height="90"/>
+    </HStack>
+
+    <TextBlock text="折线图 / 柱状图（数据源 = ObservableList，与 DataGrid 同一套约定）" fontSize="13"/>
+
+    <HStack spacing="12">
+      <LineChart id="chartCpu" caption="CPU 占用趋势（近 8 个采样）· 含 UCL/LCL 参考线（SPC）" area="true" width="440" height="180"
+                 referenceLines="82,50,22" referenceLabels="UCL,均值,LCL"/>
+      <BarChart id="chartLatency" caption="各阶段耗时（ms）" showValues="true" width="400" height="180"/>
+    </HStack>
+
+    <TextBlock id="hintText" text="（点下面的按钮刷新数据，图表与卡片同步更新）" fontSize="11"/>
+    <HStack spacing="10">
+      <Button text="刷新数据" command="Refresh"/>
+      <Button text="切换状态灯" command="ToggleStatus"/>
+    </HStack>
+
+  </VStack>
+</Window>

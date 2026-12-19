@@ -1,0 +1,63 @@
+﻿<Window title="P6 样式 + 外部主题 · WpfLite" width="800" height="600" theme="ocean-blue">
+  <VStack padding="20" spacing="14">
+
+    <!-- 样式管形状（主题管颜色，两者互不干扰） -->
+    <Style targetType="Button">
+      <Setter property="cornerRadius" value="10"/>
+    </Style>
+    <Style targetType="Button" state="hover">
+      <Setter property="cornerRadius" value="10"/>
+    </Style>
+    <Style targetType="Button" state="hover">
+      <Setter property="background" value="#12558F"/>
+      <Transition property="background" duration="220"/>
+    </Style>
+
+    <TextBlock text="外部主题文件 themes/ocean-blue.xml —— 改这个文件的 Accent，下面所有控件一起变色" fontSize="13"/>
+    <TextBlock text="存盘后 1 秒内自动热重载，不用重启、不用重编译" fontSize="11" />
+
+    <HStack spacing="10">
+      <Button text="主按钮"/>
+      <Button text="次按钮" ghost="true"/>
+      <CheckBox caption="勾选项" checked="true"/>
+    </HStack>
+
+    <Slider caption="曝光" unit="EV" minimum="-3" maximum="3" step="0.1" decimals="2" value="0.5"/>
+
+    <!-- 模板属性验证：下面这条 Style 把所有 Slider 的轨道改细（4px）、圆钮改小（6px）。
+         再下面那个 Slider 自己写了 trackThickness="14" thumbRadius="16"，
+         按 Local > Style 的优先级链，它不吃样式（这是硬约束：用户写了就以他为准）。 -->
+    <Style targetType="Slider">
+      <Setter property="trackThickness" value="4"/>
+      <Setter property="thumbRadius" value="6"/>
+    </Style>
+    <TextBlock text="↓ 上面「曝光」是样式后的细轨（4px/6px），下面这个是本地覆写（14px/16px）" fontSize="11"/>
+    <Slider caption="粗轨" unit="px" minimum="0" maximum="100" step="1" decimals="0" value="60"
+            trackThickness="14" thumbRadius="16"/>
+
+    <TextBox caption="数值示例" numeric="true" minimum="0" maximum="100" decimals="1" text="42.5"/>
+
+    <ComboBox caption="输出格式">
+      <Item text="JPEG"/>
+      <Item text="PNG"/>
+      <Item text="TIFF"/>
+    </ComboBox>
+
+    <GroupBox caption="分组（CardBg / CardBorder 令牌）">
+      <VStack spacing="8">
+        <TextBlock text="这一组的底色来自 CardBg，边框来自 CardBorder" fontSize="1"/>
+        <RadioGroup selectedIndex="0">
+          <Item text="选项一"/>
+          <Item text="选项二"/>
+        </RadioGroup>
+      </VStack>
+    </GroupBox>
+
+    <ListBox width="320" selectedIndex="0">
+      <Item text="列表项（SelectedBg 令牌）"/>
+      <Item text="第二项"/>
+      <Item text="第三项"/>
+    </ListBox>
+
+  </VStack>
+</Window>

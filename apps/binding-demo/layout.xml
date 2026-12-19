@@ -1,0 +1,37 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MVVM 绑定验证界面。
+  两个滑条绑同一个属性（TwoWay）—— 拖任意一个，另一个立刻跟着动，
+  这是"双向绑定 + 变更通知 + 防回环"三件事同时成立的证据。
+  文本框演示：数字校验 + Enter 提交 + Esc 还原，提交后写回 ViewModel。
+-->
+<Window title="绑定验证 · WpfLite" width="580" height="700">
+  <VStack padding="24" spacing="12">
+
+    <TextBlock text="MVVM 双向绑定" fontSize="20" bold="true"/>
+    <TextBlock text="{Binding Path=status}" fontSize="12" foreground="#86868B"/>
+
+    <GroupBox caption="两个滑条绑同一个属性（TwoWay）" padding="16" spacing="10">
+      <Slider caption="滑条 A" unit="EV" minimum="-3" maximum="3" step="0.1" decimals="2"
+              value="{Binding Path=exposure, Mode=TwoWay}"/>
+      <Slider caption="滑条 B" unit="EV" minimum="-3" maximum="3" step="0.1" decimals="2"
+              value="{Binding Path=exposure, Mode=TwoWay}"/>
+    </GroupBox>
+
+    <GroupBox caption="文本框（Enter 提交 / Esc 还原）" padding="16" spacing="10">
+      <TextBox id="interval" caption="抓边间隔（1~500）" numeric="true" minimum="1" maximum="500" decimals="0"
+               placeholder="输入正整数后回车" text="{Binding Path=interval, Mode=TwoWay}"/>
+      <TextBox caption="梯度阈值（1~255）" numeric="true" minimum="1" maximum="255" decimals="0"
+               text="{Binding Path=threshold, Mode=TwoWay}"/>
+      <TextBox caption="备注（任意文本）" text="{Binding Path=note, Mode=TwoWay}"/>
+    </GroupBox>
+
+    <GroupBox caption="其它类型" padding="16" spacing="10">
+      <CheckBox caption="启用 HDR（勾选会写回 ViewModel）" checked="{Binding Path=hdr, Mode=TwoWay}"/>
+      <RadioGroup caption="输出格式（选中会写回）"
+                  selectedIndex="{Binding Path=format, Mode=TwoWay}"><Item text="JPEG"/><Item text="PNG"/><Item text="TIFF"/></RadioGroup>
+      <TextBlock text="{Binding Path=summary}" fontSize="12"/>
+    </GroupBox>
+
+  </VStack>
+</Window>

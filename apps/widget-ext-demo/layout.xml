@@ -1,0 +1,36 @@
+<Window title="控件扩展验证" width="760" height="720">
+  <VStack padding="20" spacing="12">
+    <TextBlock text="① 横向 ListBox（orientation=horizontal）" fontSize="13" bold="true"/>
+    <ListBox id="navH" orientation="horizontal"
+             itemHeight="34" spacing="6" padding="0"><Item text="① 设置频率"/><Item text="② 配置 NVIDIA"/><Item text="③ 重启"/></ListBox>
+    <TextBlock text="② 文字按钮 ghost / selected（顶部 tab 效果）" fontSize="13" bold="true"/>
+    <HStack spacing="6">
+      <Button id="tab0" text="设置频率" ghost="true" selected="true"/>
+      <Button id="tab1" text="配置 NVIDIA" ghost="true"/>
+      <Button id="tab2" text="重启" ghost="true"/>
+    </HStack>
+    <TextBlock text="③ TextBlock valign（与旁边的按钮垂直对齐）" fontSize="13" bold="true"/>
+    <HStack spacing="12">
+      <Button text="设置 GPU 时钟频率" width="210" height="38"/>
+      <TextBlock text="valign=center ← 应居中" fontSize="12.5" valign="center" foreground="#6E6E73"/>
+      <TextBlock text="valign=top（默认）" fontSize="12.5" foreground="#AEAEB2"/>
+      <TextBlock text="valign=bottom" fontSize="12.5" valign="bottom" foreground="#AEAEB2"/>
+    </HStack>
+    <TextBlock text="④ DatePicker：点击弹出日历浮层（今天描边 / 选中填充 / ‹ › 换月）" fontSize="13" bold="true"/>
+    <HStack spacing="12">
+      <DatePicker id="dpStart" caption="开始日期" value="2026-12-13" width="260"/>
+      <DatePicker id="dpEnd" caption="结束日期" width="260"/>
+      <TextBlock id="dpInfo" text="未选择" fontSize="12" valign="center" foreground="#6E6E73"/>
+    </HStack>
+    <TextBlock text="⑤ LogView：多行只读 + 鼠标拖选 + Ctrl+C 复制" fontSize="13" bold="true"/>
+    <LogView id="log" width="720" height="180"/>
+    <HStack spacing="8">
+      <Button id="btnAppend" text="追加 5 行日志"/>
+      <Button id="btnSelectAll" text="全选" ghost="true"/>
+      <Button id="btnCopy" text="复制选区" ghost="true"/>
+      <Button id="btnInfo" text="Info 提示" ghost="true"/>
+      <Button id="btnConfirm" text="Confirm 确认" ghost="true"/>
+    </HStack>
+    <TextBlock id="status" text="在日志区拖选，然后点复制（或 Ctrl+C）" fontSize="12" foreground="#6E6E73"/>
+  </VStack>
+</Window>

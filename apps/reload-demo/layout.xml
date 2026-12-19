@@ -1,0 +1,27 @@
+﻿<Window title="P8 局部重建热重载 · WpfLite" width="720" height="560" theme="ocean-blue">
+  <VStack padding="18" spacing="12">
+
+    <TextBlock id="hint" text="① 点列表第 5 项  ② 在输入框里打几个字  ③ 改本文件的 title 文字存盘" fontSize="13"/>
+    <TextBlock text="预期：刷新后选中项仍在第 5 项、输入框内容与光标位置都保留" fontSize="11"/>
+
+    <TextBox id="editor" width="420" text="在这里打字，然后改 XML 存盘"/>
+
+    <ScrollViewer height="260">
+      <ListBox id="menu" itemHeight="34">
+        <Item text="第一项 —— 参数配置"/>
+        <Item text="第二项 —— 图像预处理"/>
+        <Item text="第三项 —— 特征提取"/>
+        <Item text="第四项 —— 模板匹配"/>
+        <Item text="第五项 —— 边缘检测"/>
+        <Item text="第六项 —— 圆拟合"/>
+        <Item text="第七项 —— 结果输出"/>
+        <Item text="第八项 —— 日志"/>
+        <Item text="第九项 —— 关于"/>
+        <Item text="第十项 —— 退出"/>
+      </ListBox>
+    </ScrollViewer>
+
+    <TextBlock text="这段文字每次热重载都会变（下面这行是 mtime 之外的活证据）" fontSize="11"/>
+
+  </VStack>
+</Window>

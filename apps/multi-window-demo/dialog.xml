@@ -1,0 +1,11 @@
+﻿<Window title="模态对话框" width="400" height="220">
+  <VStack padding="24" spacing="14">
+    <TextBlock text="这是一个模态窗口" fontSize="16" bold="true"/>
+    <TextBlock text="Owner 指向主窗口，打开期间主窗口被禁用。" fontSize="12" foreground="#86868B"/>
+    <Separator/>
+    <HStack spacing="10">
+      <Button id="btnOk" text="确定"/>
+      <Button id="btnCancel" text="取消"/>
+    </HStack>
+  </VStack>
+</Window>

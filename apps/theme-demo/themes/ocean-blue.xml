@@ -1,0 +1,24 @@
+﻿<Theme name="ocean-blue" label="海洋蓝（外部主题文件）" dark="false">
+  <!-- 只写要覆盖的令牌，其余回退到内置默认主题。
+       这样框架以后新增令牌，这个文件不用跟着补。 -->
+
+  <!-- 表面 -->
+  <Color token="WindowBg"    value="#F2F7FC"/>
+  <Color token="CardBg"      value="#FFFFFF"/>
+  <Color token="CardBorder"  value="#C9DCF0"/>
+  <Color token="Divider"     value="#DCE8F5"/>
+  <Color token="Track"       value="#D6E4F2"/>
+
+  <!-- 文字 -->
+  <Color token="TextPrimary"   value="#12324F"/>
+  <Color token="TextSecondary" value="#4A6C8C"/>
+  <Color token="TextMuted"     value="#7C97B3"/>
+
+  <!-- 语义：强调色是整个面板的主色调，改它就能看到全控件同步变色 -->
+  <Color token="Accent"      value="#1E7BC4"/>
+  <Color token="AccentText"  value="#FFFFFF"/>
+  <!-- SliderFill 不写 = 继承 Accent；需要独立配色时再显式写 -->`r`n  <Color token="SelectionBg" value="#B8D9F5"/>
+  <Color token="SelectedBg"  value="#D6E9FA"/>
+  <Color token="Success"     value="#2E9E5B"/>
+  <Color token="Danger"      value="#C0392B"/>
+</Theme>

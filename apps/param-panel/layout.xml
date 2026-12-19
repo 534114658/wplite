@@ -1,0 +1,37 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  参数配置面板 —— 整个界面就是这一个文件。
+  修改本文件并保存(Win 上按 Ctrl+S)，窗口会在约 200ms 内自动刷新，无需重新编译。
+  标签名 = 控件类型名，属性名 = 元对象里注册的属性名（大小写不敏感）。
+
+  配色说明：这里不写任何具体色值，颜色全部来自 theme 令牌。
+  可按 F2 循环切换主题（csharp-default / vscode-dark），
+  也可用命令行 theme 参数指定，或改下面的 theme 属性。
+  若某个元素需要例外的颜色，直接写 color 属性即可（显式值优先于主题，不随主题变化）。
+-->
+<Window title="采集参数配置 · WpfLite" width="620" height="790" theme="vscode-dark">
+  <VStack padding="26" spacing="14">
+
+    <TextBlock text="采集参数配置" fontSize="22" bold="true"/>
+    <TextBlock text="修改本文件并保存，界面自动热重载 —— 无需重启、无需重新编译（F2 切换主题）"
+               fontSize="12" foreground="#6B7280"/>
+
+    <GroupBox caption="图像" padding="16" spacing="10">
+      <Slider caption="曝光补偿" unit="EV" minimum="-3" maximum="3" step="0.1" value="0.35" decimals="2"/>
+      <Slider caption="降噪强度" unit="%" minimum="0" maximum="100" step="1" value="42" decimals="0"/>
+      <Slider caption="锐化" unit="%" minimum="0" maximum="100" step="1" value="60" decimals="0"/>
+    </GroupBox>
+
+    <GroupBox caption="白平衡" padding="16" spacing="10">
+      <RadioGroup caption="场景预设" selectedIndex="1"><Item text="自动"/><Item text="日光"/><Item text="阴天"/><Item text="钨丝灯"/></RadioGroup>
+      <Slider caption="色温" unit="K" minimum="2000" maximum="10000" step="100" value="5600" decimals="0"/>
+    </GroupBox>
+
+    <GroupBox caption="输出" padding="16" spacing="10">
+      <CheckBox caption="启用 HDR 合成" checked="true"/>
+      <ComboBox caption="输出格式" selectedIndex="0"><Item text="JPEG"/><Item text="PNG"/><Item text="TIFF"/></ComboBox>
+      <Slider caption="压缩质量" unit="%" minimum="1" maximum="100" step="1" value="88" decimals="0"/>
+    </GroupBox>
+
+  </VStack>
+</Window>

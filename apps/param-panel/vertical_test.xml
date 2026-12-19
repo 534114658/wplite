@@ -1,0 +1,12 @@
+﻿<Window title="P9 竖向 Slider（模板验证）" width="560" height="420" theme="ocean-blue">
+  <VStack padding="18" spacing="12">
+    <TextBlock text="三条竖向滑条：只写了 vertical=&quot;true&quot;，没改任何 C++" fontSize="13"/>
+    <HStack spacing="24" height="260">
+      <Slider caption="曝光" vertical="true" minimum="-3" maximum="3" step="0.1" value="0" decimals="1"/>
+      <Slider caption="增益" vertical="true" minimum="0" maximum="24" step="0.5" value="6" decimals="1"/>
+      <Slider caption="对比度" vertical="true" minimum="0" maximum="100" value="65" decimals="0"/>
+    </HStack>
+    <TextBlock text="横向对照（同一个控件，只差一个属性）：" fontSize="11"/>
+    <Slider caption="横向" unit="px" minimum="0" maximum="100" value="40"/>
+  </VStack>
+</Window>

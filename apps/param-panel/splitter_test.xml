@@ -1,0 +1,28 @@
+﻿<Window title="P9 Splitter + WrapPanel" width="760" height="560">
+  <VStack padding="14" spacing="10">
+    <TextBlock text="左：WrapPanel（流式标签，窗口窄了会自动换行）  右：内容区  中间：可拖分隔条" fontSize="13"/>
+
+    <Splitter ratio="0.42" vertical="false" minFirst="180" minSecond="220" height="380">
+      <VStack spacing="8">
+        <TextBlock text="状态灯（WrapPanel）" fontSize="12"/>
+        <WrapPanel spacing="8" lineSpacing="8">
+          <Button text="相机A" compact="true"/>
+          <Button text="相机B" compact="true"/>
+          <Button text="光源" compact="true"/>
+          <Button text="PLC" compact="true"/>
+          <Button text="气缸" compact="true"/>
+          <Button text="扫码枪" compact="true"/>
+          <Button text="温控" compact="true"/>
+          <Button text="急停" compact="true"/>
+        </WrapPanel>
+      </VStack>
+
+      <VStack padding="12" spacing="10">
+        <TextBlock text="拖动中间的分隔条试试" fontSize="12"/>
+        <Slider caption="阈值" unit="px" minimum="0" maximum="255" value="128" decimals="0"/>
+        <Slider caption="增益" unit="dB" minimum="0" maximum="24" value="6" decimals="1"/>
+        <Button text="应用"/>
+      </VStack>
+    </Splitter>
+  </VStack>
+</Window>

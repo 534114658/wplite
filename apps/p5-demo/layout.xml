@@ -1,0 +1,52 @@
+﻿<Window title="P5 绑定完善 · WpfLite" width="820" height="620">
+  <VStack padding="20" spacing="14">
+
+    <!-- ===== P6 样式系统 =====
+         这里两条规则：所有 Button 圆角 8、所有 TextBlock 字号 12。
+         下面那些显式写了 fontSize="13"/"11" 的 TextBlock 不受影响 ——
+         Local（XML 属性）优先级高于 Style，这条链是硬约束。
+         第三条是伪类：鼠标按下时按钮底色变深（Button 按下时 SetVisualState("pressed")）。 -->
+    <Style targetType="Button">
+      <Setter property="cornerRadius" value="8"/>
+    </Style>
+    <Style targetType="Button" state="pressed">
+      <Setter property="background" value="#1B5FA8"/>
+    </Style>
+    <Style targetType="TextBlock">
+      <Setter property="fontSize" value="12"/>
+    </Style>
+
+    <TextBlock text="1. 多级路径 {Binding Path=Camera.Exposure}" fontSize="13"/>
+    <HStack spacing="10">
+      <Button text="切换相机 A/B" command="SwitchCamera" width="130"/>
+      <TextBlock id="statusText" text="（状态栏）" fontSize="11"/>
+    </HStack>
+
+    <!-- Camera.Exposure / Camera.Gain：两段路径，中间段（Camera）换掉后订阅要迁移 -->
+    <Slider caption="曝光" unit="EV" minimum="-3" maximum="3" step="0.1" decimals="2"
+            value="{Binding Path=Camera.Exposure, Mode=TwoWay}"/>
+    <Slider caption="增益" unit="%" minimum="0" maximum="100" step="1" decimals="0"
+            value="{Binding Path=Camera.Gain, Mode=TwoWay}"/>
+    <!-- 错误流验证目标：输入 999 回车 → 边框红 + 右侧提示，滑条（=模型值）不跟着跳 -->
+    <TextBox caption="增益输入（试试 999）" numeric="true" minimum="0" maximum="100" decimals="0" width="320"
+             text="{Binding Path=Camera.Gain, Mode=TwoWay}"/>
+
+    <TextBlock text="2. Converter：0.5 的浮点显示成 50%" fontSize="13"/>
+    <TextBox caption="比例" numeric="true" minimum="0" maximum="1" decimals="3"
+             text="{Binding Path=ratio, Mode=TwoWay}"/>
+    <TextBlock text="{Binding Path=ratio, Converter=Percent}" fontSize="12"/>
+
+    <TextBlock text="3. UpdateSourceTrigger=LostFocus：输入时不回写，失焦才回写" fontSize="13"/>
+    <TextBox caption="备注" text="{Binding Path=note, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"/>
+
+    <TextBlock text="4. Command：按钮通过 command=&quot;Reset&quot; 调 VM 注册的命令" fontSize="13"/>
+    <HStack spacing="10">
+      <Button text="重置参数" command="Reset" width="110"/>
+      <TextBlock text="（点它 → 曝光回到 0、增益回到 10、比例回 0.5）" fontSize="11"/>
+    </HStack>
+
+    <TextBlock text="5. 错误流：增益框输入 999 回车 → 边框变红 + 右侧提示，模型不变" fontSize="13"/>
+    <TextBlock text="（上面那个「增益」滑条的值就是模型值，越界后它不应该跟着跳到 100）" fontSize="11"/>
+
+  </VStack>
+</Window>

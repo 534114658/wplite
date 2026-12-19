@@ -1,0 +1,19 @@
+﻿<Window title="数据表格 · WpfLite（可编辑）" width="920" height="700">
+  <VStack padding="18" spacing="12">
+    <HStack spacing="8">
+      <Button id="btnAdd" text="添加一行"/>
+      <Button id="btnClear" text="清空" ghost="true"/>
+      <Button id="btnBulk" text="加 5 行" ghost="true"/>
+    </HStack>
+    <TextBlock id="txtInfo" text="点按钮，表格应立即变化 —— 不需要重新加载 XML，也不走热重载"
+               fontSize="12"/>
+    <TextBlock text="↓ 可编辑表格：双击单元格进编辑，Enter 提交回写数据源，Esc 取消（失焦也提交）"
+               fontSize="11"/>
+    <DataGrid id="grid" columns="工位,时间,结果,数值" colWidths="90,150,*,110" rowHeight="26"
+              editable="true"/>
+    <TextBlock text="↓ 第二个表格绑【同一个】集合：改上面任一单元格，这里对应单元格立即同步" fontSize="11"/>
+    <DataGrid id="grid2" columns="工位,时间,结果" colWidths="90,150,*" rowHeight="24" headerHeight="24"/>
+    <TextBlock text="↓ VStack 绑同一个集合：集合变了自动重建子元素（不重建整棵树）" fontSize="11"/>
+    <VStack id="logList" spacing="2"/>
+  </VStack>
+</Window>
