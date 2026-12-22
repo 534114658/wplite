@@ -312,17 +312,31 @@ LRESULT HandleMessage(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp) {
     }
 
     case WM_NCCALCSIZE:
-        if (app && app->frameless && wparam) {
-            // 无边框：客户区 = 整窗（不改矩形，直接返回 0）
-            // 最大化时按显示器工作区收边，否则内容会盖住任务栏
-            if (IsZoomed(hwnd)) {
+        if (app && app->frameless) {
+            // 无边框：客户区 = 整窗。
+            // ★ wparam 的两种形态都要处理：只处理 TRUE 时，CreateWindow/ShowWindow 过程中的
+            //   FALSE（lParam=RECT*，进=拟议窗口矩形、出=客户区屏幕坐标）会落到 DefWindowProc，
+            //   它按 WS_CAPTION|WS_THICKFRAME 把帧扣回去 → 系统标题栏+边框又回来了
+            //   （实测 client 964x621 vs window 980x660，顶着一条系统标题栏，双标题栏）。
+            // 最大化时按显示器工作区收边，否则内容会盖住任务栏。
+            if (wparam) {
                 auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lp);
+                if (IsZoomed(hwnd)) {
+                    HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                    MONITORINFO mi{};
+                    mi.cbSize = sizeof(mi);
+                    if (GetMonitorInfoW(mon, &mi)) params->rgrc[0] = mi.rcWork;
+                }
+                return 0;
+            }
+            if (IsZoomed(hwnd)) {
+                auto* rc = reinterpret_cast<RECT*>(lp);
                 HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
                 MONITORINFO mi{};
                 mi.cbSize = sizeof(mi);
-                if (GetMonitorInfoW(mon, &mi)) params->rgrc[0] = mi.rcWork;
+                if (GetMonitorInfoW(mon, &mi)) *rc = mi.rcWork;
             }
-            return 0;
+            return 0;   // 矩形保持"拟议窗口矩形"不改 = 客户区占满整窗
         }
         break;
 
@@ -1060,8 +1074,16 @@ void Window::Show() {
             DwmSetWindowAttribute(impl_->hwnd, 33, &cornerPref, sizeof(cornerPref));
         }
 
+        if (impl_->frameless) {
+            // 创建后强制重算一次非客户区（WM_NCCALCSIZE），让"客户区=整窗"立刻落到窗口上，
+            // 否则 CreateWindow 期间系统算出的边框/标题栏会留到第一次 Show（双标题栏）。
+            ::SetWindowPos(impl_->hwnd, nullptr, 0, 0, 0, 0,
+                           SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        }
+
         RECT client{};
-        GetClientRect(impl_->hwnd, &client);        if (!impl_->render.Attach(impl_->hwnd, impl_->dpi, static_cast<u32>(client.right),
+        GetClientRect(impl_->hwnd, &client);
+        if (!impl_->render.Attach(impl_->hwnd, impl_->dpi, static_cast<u32>(client.right),
                                   static_cast<u32>(client.bottom))) {
             impl_->lastError = "Direct2D 初始化失败（显卡驱动或远程桌面限制）";
             MessageBoxA(impl_->hwnd, "Direct2D 初始化失败（显卡驱动或远程桌面限制）", "WpfLite", MB_ICONERROR);
