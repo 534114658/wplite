@@ -291,18 +291,22 @@ void PointCloudView::OnMouseMove(Point p, bool dragging) {
     const f32 dy = p.y - dragStart_.y;
 
     if (drag_ == Drag::Orbit) {
+        // 抓取语义（点云跟手）：向右拖 → 点云向右转。yaw 是"相机绕 +Z 的相位"，
+        // 相机反向绕行才能让正面跟着往右打；所以 dx 取负。
+        // 纵向同理由 pitch 抬升实现"向下拖看到顶部"（与轨道类控件一致）。
         // 0.4°/DIP：横着拖 900px 转一整圈的量级
-        yawDeg_ = yawStart_ + dx * 0.4f;
+        yawDeg_ = yawStart_ - dx * 0.4f;
         pitchDeg_ = std::clamp(pitchStart_ + dy * 0.4f, -89.0f, 89.0f);
     } else {
-        // 平移：把目标点沿相机右/上方向挪（屏幕像素 → 世界单位：dist / f）
+        // 平移：云图跟手（鼠标右拖点云右移、下拖点云下移）。
+        // 屏幕 x = cx + (p-center)·right * f/vz：center 沿 right 正移会让画面左移，
+        // 所以取负；屏幕 y 朝下而 up 朝上：center 沿 up 正移会让画面下移，取正。
         const f32 viewH = std::max(1.0f, absBounds.h);
         const Cam cam = MakeCam(centerStart_, yawDeg_, pitchDeg_, dist_, fovDeg, viewH);
         const f32 perPx = dist_ / std::max(cam.f, 1.0e-3f);
-        // 屏幕 x 右增 → 目标沿 right 移动；屏幕 y 下增 → 目标沿 up 反向移动（让画面跟手）
-        center_.x = centerStart_.x + (cam.right.x * dx - cam.up.x * dy) * perPx;
-        center_.y = centerStart_.y + (cam.right.y * dx - cam.up.y * dy) * perPx;
-        center_.z = centerStart_.z + (cam.right.z * dx - cam.up.z * dy) * perPx;
+        center_.x = centerStart_.x + (-cam.right.x * dx + cam.up.x * dy) * perPx;
+        center_.y = centerStart_.y + (-cam.right.y * dx + cam.up.y * dy) * perPx;
+        center_.z = centerStart_.z + (-cam.right.z * dx + cam.up.z * dy) * perPx;
     }
     InvalidateCloud();
 }
