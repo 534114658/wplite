@@ -25,3 +25,26 @@ First public release.
 - `PointCloudView` control: orbit camera + software projection & z-buffer rasterization into a BGRA buffer
   (single `DrawBitmap` per frame), optional per-point colors, left-drag rotate / right-drag pan / wheel zoom
 - `pointcloud_demo`: synthetic point cloud (helix + wave surface, 160k points) demo for `PointCloudView`
+- `VirtualListView`: variable-height virtualized list (WPF ItemsControl + VirtualizingPanel analogue).
+  Data-source callbacks (`itemCount` / `itemAt`), XML item templates + `itemTemplateSelector`, measured height
+  table, anchor-based scroll preservation (`NotifyItemsChanged(prependedCount)`), viewport ± `cacheItems`
+  realize / recycle, dragging scrollbar, `ScrollIntoView` / `ScrollToTop` / `ScrollToBottom` (bottom stick)
+- `TextBox` multiline mode: `multiline`, `readOnly`, `password` (masked + no copy), auto-wrap, `maxHeight`
+  with internal scrolling, `onSubmit` (Ctrl+Enter), per-line caret movement (up/down/Home/End), multiline
+  selection rendering, IME caret tracking
+- `Expander` container (header arrow, `expanded` binding, `onToggle`, content collapse) and `ToggleButton`
+- `Border` container: rounded background + stroke, clips child content to rounded rect via
+  `Painter::PushRoundedClip` (D2D layer). Text inside layers switches to GRAYSCALE antialias
+  (ClearType glyphs are silently dropped inside a D2D layer — fixed and documented in painter.cpp)
+- Frameless window support on `wp::Window`: `Frameless`, `ResizeBorder`, `CornerRadius`, `BeginDragMove()`,
+  `Minimize()`, `Maximize()`, `Restore()`, `IsMaximizedWindow()`, `WM_NCCALCSIZE`/`WM_NCHITTEST` handling,
+  XML attribute `dragWindow` for custom title bars; `AppOptions::frameless` / `cornerRadius`
+- Image decoding via WIC: `DecodeImageFile`, `DecodeImageBase64` (data URL aware), `ClipboardGetImage`
+  (CF_DIB / CF_DIBV5 with alpha fix); `ImageView` gains `stretch` modes (none/uniform/uniformToFill/fill)
+  plus rounded corners
+- `Tooltip`: auto-wrap to a max width (360 DIP), multi-line top alignment; `ContextMenu` structural
+  upgrade: separators, disabled items, checked items
+- `TextLayout` line metrics (`LineCount` / `LineTop` / `LineHeight`) and `PosOfIndex` (code point → x/y/line)
+  in the DirectWrite engine, backing multiline caret & virtualization needs
+- `chatkit_demo`: end-to-end demo wiring the above (frameless title bar, 3000-item variable-height list with
+  template selector, sender append + Ctrl+Enter, in-item Expander height write-back, WIC image, tooltip, menu)

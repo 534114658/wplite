@@ -92,11 +92,24 @@ void ImageView::EnsureBitmap(Painter& p) {
 void ImageView::Render(Painter& p) {
     p.FillRoundRect(absBounds, cornerRadius, background);
 
-    p.PushClip(absBounds);
+    // 圆角裁剪（缩略图/预览卡）：走圆角 clip 而不是矩形 clip
+    if (cornerRadius > 0.5f) p.PushRoundedClip(absBounds, cornerRadius);
+    else p.PushClip(absBounds);
     EnsureBitmap(p);
 
     if (bitmap_) {
-        p.DrawBitmap(*bitmap_, ImageRectOnScreen());
+        if (stretch == "uniformToFill" || stretch == "fill") {
+            Rect dest = absBounds;
+            if (stretch == "uniformToFill" && imgW_ > 0 && imgH_ > 0) {
+                const f32 s = std::max(absBounds.w / static_cast<f32>(imgW_), absBounds.h / static_cast<f32>(imgH_));
+                const f32 w = static_cast<f32>(imgW_) * s;
+                const f32 h = static_cast<f32>(imgH_) * s;
+                dest = Rect{ absBounds.x + (absBounds.w - w) * 0.5f, absBounds.y + (absBounds.h - h) * 0.5f, w, h };
+            }
+            p.DrawBitmap(*bitmap_, dest);
+        } else {
+            p.DrawBitmap(*bitmap_, ImageRectOnScreen());
+        }
     } else {
         auto hint = ui::MakeText(HasImage() ? "位图创建失败" : "未打开图片", 13.0f, false, 0.0f);
         p.DrawText(*hint, absBounds, hintText, HAlign::Center, VAlign::Middle);
@@ -163,6 +176,7 @@ bool ImageView::WantsHandCursor(Point) const { return HasImage(); }
 
 WP_TYPE_BEGIN(ImageView, "ImageView", Element)
     WP_PROP(ti, ImageView, "minZoom", minZoom, wp::Value::From(0.05f), wp::Prop_None);
+    WP_PROP(ti, ImageView, "stretch", stretch, wp::Value::From(std::string("uniform")), wp::Prop_AffectsRender);
     WP_PROP(ti, ImageView, "maxZoom", maxZoom, wp::Value::From(40.0f), wp::Prop_None);
     WP_PROP(ti, ImageView, "cornerRadius", cornerRadius, wp::Value::From(8.0f), wp::Prop_AffectsRender);
     WP_PROP_THEME(ti, ImageView, "background", background, ThemeToken::ImageBg, wp::Prop_AffectsRender);

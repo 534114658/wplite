@@ -36,6 +36,9 @@ protected:
     Size MeasureOverride(Size available) override;
 
 private:
+    // 最大宽度：超出自动折行（WPF ToolTip 里放 TextBlock TextWrapping="Wrap" 的对应物）。
+    // 单行提示不受影响（宽度不够才折）。
+    f32 maxWidth = 360.0f;
     std::string text_;
     bool shown_ = false;
     f32 shownAtMs_ = 0.0f;

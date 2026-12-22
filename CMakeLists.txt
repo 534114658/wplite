@@ -25,6 +25,7 @@ option(WPLITE_BUILD_DEMOS "构建示例程序" ON)
 set(WPLITE_SOURCES
   src/core/base.cpp
   src/core/svg_path.cpp
+  src/core/image_codec.cpp
   src/meta/meta.cpp
   src/meta/observable_list.cpp
   src/meta/binding.cpp
@@ -47,15 +48,19 @@ set(WPLITE_SOURCES
   src/ui/containers/modal_overlay.cpp
   src/ui/containers/splitter.cpp
   src/ui/containers/wrap_panel.cpp
+  src/ui/containers/border.cpp
+  src/ui/containers/expander.cpp
   src/ui/controls/text_block.cpp
   src/ui/controls/text_box.cpp
   src/ui/controls/separator.cpp
   src/ui/controls/button.cpp
+  src/ui/controls/toggle_button.cpp
   src/ui/controls/slider.cpp
   src/ui/controls/check_box.cpp
   src/ui/controls/radio_group.cpp
   src/ui/controls/combo_box.cpp
   src/ui/controls/list_box.cpp
+  src/ui/controls/virtual_list_view.cpp
   src/ui/controls/data_grid.cpp
   src/ui/controls/date_picker.cpp
   src/ui/controls/chart.cpp
@@ -235,6 +240,13 @@ add_executable(pointcloud_demo WIN32 apps/pointcloud-demo/main.cpp)
 target_link_libraries(pointcloud_demo PRIVATE wplite)
 wp_embed_layout(pointcloud_demo pointclouddemo kLayoutXml
   ${CMAKE_CURRENT_SOURCE_DIR}/apps/pointcloud-demo/layout.xml)
+# ============================================================
+# Demo 19：ChatKit 能力验证（无边框窗 / 多行 TextBox / Expander / 虚拟化变高列表 / WIC 图像）
+# ============================================================
+add_executable(chatkit_demo WIN32 apps/chatkit-demo/main.cpp)
+target_link_libraries(chatkit_demo PRIVATE wplite)
+wp_embed_layout(chatkit_demo chatkitdemo kLayoutXml
+  ${CMAKE_CURRENT_SOURCE_DIR}/apps/chatkit-demo/layout.xml)
 
 # 所有 demo 共用 apps/common 下的 app_args.h（命令行解析不能在每个 demo 里各写一遍）
 # 全部 demo 都要接 --theme：深色面板/仪表盘是重点场景，任何界面都得能一键切深色验证
@@ -242,7 +254,7 @@ wp_embed_layout(pointcloud_demo pointclouddemo kLayoutXml
 foreach (demo_target
          binding_demo nav_demo multi_window_demo widget_ext_demo
          invoke_demo file_dialog_demo multiline_test param_panel data_demo grid_demo
-         p5_demo theme_demo dashboard_demo perf_demo reload_demo polish_demo pointcloud_demo)
+         p5_demo theme_demo dashboard_demo perf_demo reload_demo polish_demo pointcloud_demo chatkit_demo)
   if (TARGET ${demo_target})
     target_include_directories(${demo_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/apps)
   endif()

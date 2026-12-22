@@ -28,9 +28,10 @@ Element* TooltipTarget(Element* root, Point p) {
 // 由 Element 的 WP_PROP_THEME 覆盖成主题令牌值。
 Size Tooltip::MeasureOverride(Size available) {
     (void)available;
-    auto t = ui::MakeText(text_, 12.0f, false, 0.0f);
+    auto t = ui::MakeText(text_, 12.0f, false, maxWidth);
     const f32 tw = t ? t->GetSize().w : 0.0f;
-    return Size{ tw + kPadX * 2.0f, 22.0f };
+    const f32 th = t ? t->GetSize().h : 16.0f;
+    return Size{ tw + kPadX * 2.0f, std::max(22.0f, th + kPadY * 2.0f) };
 }
 
 void Tooltip::ShowAt(Point anchor, const std::string& text) {
@@ -57,6 +58,10 @@ void Tooltip::ShowAt(Point anchor, const std::string& text) {
     InvalidateMeasure();
     // 先量一次，ShowAt 才能算出位置（Measure 需要"不限宽"）
     const Size s = MeasureOverride(Size{ 1.0e5f, 22.0f });
+    // ★ 回写 desiredSize：同文本跟随分支（上面 shown_ && text == text_）拿的是 desiredSize。
+    //   不回写的话它是 0 —— 单行不翻转的提示看不出问题（x/y 没变不重赋值），
+    //   一旦需要左翻（r.x != absBounds.x）就会把 absBounds 重置成 0 宽，提示整块消失。
+    desiredSize = s;
     Rect r{ anchor.x + 12.0f, anchor.y + kOffsetY, s.w, s.h };
     if (Element* root = Root()) {
         const Rect win = root->absBounds;
@@ -114,9 +119,15 @@ void Tooltip::Render(Painter& p) {
     const Rect b = absBounds;
     p.FillRoundRect(b, 4.0f, background);
     if (borderColor.a > 0.01f) p.StrokeRoundRect(b, 4.0f, borderColor, 1.0f);
-    if (auto t = ui::MakeText(text_, 12.0f, false, 0.0f)) {
-        p.DrawText(*t, Rect{ b.x + kPadX, b.y, std::max(10.0f, b.w - kPadX * 2.0f), b.h }, foreground,
-                   HAlign::Left, VAlign::Middle);
+    const f32 tw = std::max(10.0f, b.w - kPadX * 2.0f);
+    if (auto t = ui::MakeText(text_, 12.0f, false, tw)) {
+        if (t->LineCount() > 1) {
+            // 多行提示：从顶部排（垂直居中会让首行贴着上边框）
+            p.DrawText(*t, Rect{ b.x + kPadX, b.y + kPadY, tw, std::max(10.0f, b.h - kPadY * 2.0f) }, foreground,
+                       HAlign::Left, VAlign::Top);
+        } else {
+            p.DrawText(*t, Rect{ b.x + kPadX, b.y, tw, b.h }, foreground, HAlign::Left, VAlign::Middle);
+        }
     }
 }
 

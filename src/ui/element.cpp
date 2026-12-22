@@ -20,6 +20,19 @@ void Element::ClearChildren() {
     InvalidateMeasure();
 }
 
+std::unique_ptr<Element> Element::RemoveChild(Element* child) {
+    for (auto it = ownedChildren.begin(); it != ownedChildren.end(); ++it) {
+        if (it->get() == child) {
+            std::unique_ptr<Element> out = std::move(*it);
+            ownedChildren.erase(it);
+            if (out) out->parent = nullptr;
+            InvalidateMeasure();
+            return out;
+        }
+    }
+    return nullptr;
+}
+
 void Element::InvalidateMeasure() {
     measureDirty_ = true;
     visualDirty_ = true;
@@ -369,6 +382,7 @@ WP_TYPE_BEGIN(Element, "Element", Object)
     WP_PROP(ti, Element, "width", width, wp::Value::From(-1.0f), wp::Prop_AffectsMeasure);
     WP_PROP(ti, Element, "height", height, wp::Value::From(-1.0f), wp::Prop_AffectsMeasure);
     WP_PROP(ti, Element, "visible", visible, wp::Value::From(true), wp::Prop_AffectsMeasure);
+    WP_PROP(ti, Element, "dragWindow", dragWindowOnPress, wp::Value::From(false), wp::Prop_None);
     // Grid 附加属性：只有元素是 Grid 的直接子元素时才生效（别的容器不读它们）
     WP_PROP(ti, Element, "grid.row", gridRow, wp::Value::From(i32{ 0 }), wp::Prop_AffectsMeasure);
     WP_PROP(ti, Element, "grid.column", gridColumn, wp::Value::From(i32{ 0 }), wp::Prop_AffectsMeasure);

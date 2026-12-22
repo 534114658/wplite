@@ -20,8 +20,8 @@
 
 ## 项目概述
 
-**是什么**：面向垂直领域的小型框架，为三类界面服务 —— **参数配置面板**、**数据仪表盘**、**图像标注工具**。
-19 个控件文件 + 8 个容器 + 4 套主题 + 数据绑定 + 浮层通道 + 跨线程 Invoke + 图表控件族。
+**是什么**：面向垂直领域的小型框架，为三类界面服务 —— **参数配置面板**、**数据仪表盘**、**图像标注工具**（另可支撑 1:1 复刻的聊天客户端界面）。
+21 个控件文件 + 10 个容器 + 4 套主题 + 数据绑定 + 浮层通道 + 跨线程 Invoke + 图表控件族 + 变高虚拟化列表。
 
 **不是什么**：不做可视化设计器、不自研渲染管线（直接用 Direct2D）、不做跨平台（`Painter` 接口已留）。
 
@@ -36,11 +36,11 @@
 |---|---|
 | 元对象 | `TypeInfo` / `PropertyMeta` / 类型擦除 `Value` / `WP_PROP` 宏 / 属性失效路由（`src/meta/`） |
 | 元素与布局 | Measure/Arrange 两趟、脏标记传播、命中测试、`topLayer` 浮层通道（`src/ui/element.*`） |
-| 窗口与应用 | `wp::Window`（Show/ShowDialog/Close/Owner/DataContext）+ `wp::Application`（Run/ShutdownMode）+ `Application::BeginInvoke` 跨线程刷 UI（`src/platform/win32/`） |
-| 绘制与文本 | `Painter` 纯虚接口 + Direct2D 实现；`ITextEngine` + DirectWrite 实现（`src/paint/`） |
+| 窗口与应用 | `wp::Window`（Show/ShowDialog/Close/Owner/DataContext）+ `wp::Application`（Run/ShutdownMode）+ `Application::BeginInvoke` 跨线程刷 UI；**无边框窗口**（`Frameless` 自绘标题栏、`dragWindow` 拖动区、`WM_NCHITTEST` 边缘缩放、`Minimize`/`Maximize`/`Close`、Win11 圆角）（`src/platform/win32/`） |
+| 绘制与文本 | `Painter` 纯虚接口 + Direct2D 实现；`ITextEngine` + DirectWrite 实现；`Painter::PushRoundedClip`（D2D 图层圆角裁剪，层内文本自动切 GRAYSCALE）；WIC 图像解码 `DecodeImageFile` / `DecodeImageBase64` / `ClipboardGetImage`（`src/paint/`、`src/core/image_codec.*`） |
 | XML 与热重载 | 自研 minixml（带行号错误定位）+ DOM→对象树 + mtime 轮询热重载（`src/markup/`） |
-| 控件 | `Button` / `CheckBox` / `RadioGroup` / `ComboBox` / `TextBlock` / `TextBox` / `Slider` / `ListBox` / `DataGrid`（可编辑）/ `DatePicker` / `LogView` / `Separator` / `ImageView` / `RoiImageBox` / `PointCloudView` / `ContextMenu` / `Tooltip`；图表族 `LineChart`（含 SPC 参考线）/ `BarChart` / `Gauge` / `StatCard` / `StatusLight` / `ProgressRing`（`src/ui/controls/`） |
-| 容器 | `VStack` / `HStack` / `WrapPanel` / `Grid` / `GroupBox` / `ScrollViewer` / `Splitter` / `ModalOverlay`（`src/ui/containers/`） |
+| 控件 | `Button` / `ToggleButton` / `CheckBox` / `RadioGroup` / `ComboBox` / `TextBlock` / `TextBox`（多行 / 只读 / 密码 `password` / Ctrl+Enter 提交）/ `Slider` / `ListBox` / `VirtualListView`（变高虚拟化，项模板 + 模板选择器 + 语义锚定）/ `DataGrid`（可编辑）/ `DatePicker` / `LogView` / `Separator` / `ImageView`（`stretch` 模式）/ `RoiImageBox` / `PointCloudView` / `ContextMenu`（分隔线/禁用/勾选）/ `Tooltip`（自动换行 + 最大宽度）；图表族 `LineChart`（含 SPC 参考线）/ `BarChart` / `Gauge` / `StatCard` / `StatusLight` / `ProgressRing`（`src/ui/controls/`） |
+| 容器 | `VStack` / `HStack` / `WrapPanel` / `Grid` / `Border`（圆角描边 + 子内容圆角裁切）/ `Expander`（可折叠）/ `GroupBox` / `ScrollViewer` / `Splitter` / `ModalOverlay`（`src/ui/containers/`） |
 | 主题 | 19 个语义令牌 + 4 套配色（`macos-light` / `dark` / `csharp-default` / `vscode-dark`），F2 循环切换 |
 | 数据绑定 | `{Binding Path=x, Mode=TwoWay}`：多级路径 / Converter / UpdateSourceTrigger / 命令 / 错误流 / 集合绑定（`ObservableList`） |
 
@@ -92,7 +92,7 @@ cmake --build build --config Release
 
 ---
 
-## 示例程序（17 个）
+## 示例程序（18 个）
 
 | 程序 | 演示内容 |
 |---|---|
@@ -113,6 +113,7 @@ cmake --build build --config Release
 | `p5_demo.exe` | 绑定完善：多级路径 / Converter / 命令 / 错误流 |
 | `invoke_demo.exe` | 跨线程 `Application::BeginInvoke`：后台刷 UI / 长任务不卡界面 / 100 任务高频派发 |
 | `pointcloud_demo.exe` | 点云显示：`PointCloudView` 轨道相机 / 左键旋转 / 右键平移 / 滚轮缩放 / 逐点颜色（软件投影 + z-buffer 光栅化） |
+| `chatkit_demo.exe` | ChatKit 能力验证：无边框窗口自绘标题栏 + 多行/只读/密码输入框 + `Expander` + 变高虚拟化列表 `VirtualListView`（3000 条、项模板选择器、项内 Expander 撑高回写、锚定）+ WIC 图像解码 + 圆角裁切 + 长 Tooltip 换行 + 菜单 |
 
 > 全部 demo 支持 `--theme=<名字>` 一键切主题（深色场景验证：`dashboard_demo.exe --theme=vscode-dark`）。
 > 输出目录里**只有 exe，没有 xml** —— 布局已编译进 exe。
@@ -160,7 +161,7 @@ Get-Content "$env:TEMP\wpflite.log" -Encoding UTF8
 ```
 src/            框架源码（core / meta / theme / paint / markup / ui / platform）
 include/        公共头 wplite/wplite.h
-apps/           17 个示例程序（每个一个目录，含 layout.xml）
+apps/           18 个示例程序（每个一个目录，含 layout.xml）
 cmake/          布局内嵌脚本
 tools/          辅助脚本
 docs/screenshots/  README 截图

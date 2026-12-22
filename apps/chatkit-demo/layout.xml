@@ -1,0 +1,68 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ChatKit 能力验证界面（配合 chatkit_demo 的 frameless 窗口）：
+    1. 自绘标题栏（无边框窗口）：dragWindow="true" 区域拖动，按钮最小化/最大化/关闭
+    2. 变高虚拟化列表 VirtualListView：模板选择器（普通文本 / 可展开卡片）+ 项内 Expander / ToggleButton
+    3. 多行 TextBox（Enter 换行 / Ctrl+Enter 发送）+ 只读多行 + 密码框
+    4. Expander / ToggleButton / Border 圆角裁切 + ImageView stretch
+    5. 长文本 Tooltip 自动换行 + ContextMenu（分隔线/禁用/勾选）
+-->
+<Window title="ChatKit · WpfLite" width="980" height="660">
+  <Grid rows="38,*,Auto" cols="*" backgroundVisible="true" background="#F4F5F7">
+    <!-- 自绘标题栏 -->
+    <HStack grid.row="0" padding="10" spacing="8" backgroundVisible="true" background="#E9EBF0">
+      <TextBlock text="ChatKit" fontSize="14" bold="true" valign="center" dragWindow="true"/>
+      <TextBlock id="titleHint" text="自绘标题栏 · 拖动标题移动窗口" fontSize="12" foreground="#7A7F8A"
+                 valign="center" dragWindow="true"/>
+      <Button id="btnMin" text="—" ghost="true" width="40" height="26"/>
+      <Button id="btnMax" text="□" ghost="true" width="40" height="26"/>
+      <Button id="btnClose" text="✕" ghost="true" width="40" height="26"/>
+    </HStack>
+
+    <Grid grid.row="1" rows="*" cols="176,*,272" padding="10" spacing="10">
+      <!-- 左栏 -->
+      <VStack grid.column="0" spacing="8">
+        <ListBox id="nav" selectedIndex="0" itemHeight="30" padding="4">
+          <Item text="演示会话 A"/>
+          <Item text="演示会话 B"/>
+        </ListBox>
+        <ToggleButton id="tgThink" text="深度思考（ToggleButton）"/>
+        <Expander id="expToolbar" caption="折叠区（Expander）" expanded="true" spacing="8" indent="8">
+          <TextBlock text="Expander 内容：展开 / 收起会改变布局高度。" fontSize="12"/>
+          <TextBox id="tbPassword" password="true" placeholder="密码框（password=true）"/>
+          <TextBox id="tbReadOnly" multiline="true" readOnly="true" maxHeight="96"
+                   text="只读多行 TextBox：可选中复制，不可编辑。&#10;第二行示例。"/>
+        </Expander>
+      </VStack>
+
+      <!-- 中间：变高虚拟化消息列表 -->
+      <Border grid.column="1" cornerRadius="10" padding="2" backgroundVisible="true" background="#FFFFFF"
+              borderWidth="1" borderColor="#DCDEE4">
+        <VirtualListView id="vlist" estimatedHeight="46" itemSpacing="6" padding="8" scrollbarWidth="10"/>
+      </Border>
+
+      <!-- 右栏 -->
+      <VStack grid.column="2" spacing="8">
+        <TextBlock text="图像：WIC 解码 + 圆角裁切" fontSize="12" bold="true"/>
+        <HStack spacing="8">
+          <Border width="76" height="76" cornerRadius="14" padding="0" borderWidth="1">
+            <ImageView id="avatar" stretch="uniformToFill" cornerRadius="13"/>
+          </Border>
+          <ImageView id="preview" width="156" height="76" cornerRadius="10" stretch="uniform"/>
+        </HStack>
+        <TextBlock id="imgInfo" text="解码中…" fontSize="11" foreground="#7A7F8A"/>
+        <TextBlock text="多行提示（悬停查看）" fontSize="12"
+                   tooltip="这是一条很长的悬停提示，用来验证 Tooltip 的自动换行：超过最大宽度后会折行显示，而不是一行冲出屏幕。"/>
+        <Button id="btnMenu" text="打开菜单（分隔 / 禁用 / 勾选）" ghost="true"/>
+        <TextBlock id="status" text="就绪" fontSize="12" foreground="#7A7F8A"/>
+      </VStack>
+    </Grid>
+
+    <!-- 输入区 -->
+    <HStack grid.row="2" padding="10" spacing="8" stretchHeight="false" backgroundVisible="true" background="#E9EBF0">
+      <TextBox id="input" multiline="true" maxHeight="104"
+               placeholder="输入消息（多行 TextBox，Enter 换行）… Ctrl+Enter 发送"/>
+      <Button id="btnSend" text="发送" width="84" height="36"/>
+    </HStack>
+  </Grid>
+</Window>

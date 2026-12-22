@@ -34,6 +34,8 @@ public:
     std::vector<std::unique_ptr<Element>> ownedChildren;
     void Add(Element* child);
     void ClearChildren();
+    // 移除并交出某个子元素的所有权（虚拟化容器回收入口）。没有这个子元素返回 nullptr。
+    std::unique_ptr<Element> RemoveChild(Element* child);
     const std::vector<std::unique_ptr<Element>>& Children() const { return ownedChildren; }
 
     // ---- 属性（由元对象注册，XML 可写） ----
@@ -111,6 +113,10 @@ public:
     Element* FindById(const std::string& targetId);
 
     // ---- 交互 ----
+    // 无边框窗口的自绘标题栏拖动（XML: dragWindow="true"）。标了这个的元素上按下左键时，
+    // 宿主改发 WM_NCLBUTTONDOWN(HTCAPTION) 走系统拖动循环（贴边吸附/Win+方向键都由系统管）。
+    // 按钮等交互子控件请放在没标记的兄弟/父容器里，否则它们的点击会被拖动吃掉。
+    bool dragWindowOnPress = false;
     virtual Element* HitTest(Point p);
     virtual bool OnMouseDown(Point p);
     virtual void OnMouseMove(Point p, bool dragging);

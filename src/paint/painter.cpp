@@ -121,6 +121,50 @@ public:
         layout->HitTestTextPosition(U8ToU16(byteOffset), FALSE, &x, &yr, &m);
         return x;
     }
+
+    // ---- 行度量（DWRITE_LINE_METRICS：length 含行尾换行符，newlineLength 是其中换行的个数）----
+    i32 LineCount() const override {
+        if (!layout) return 1;
+        UINT32 n = 0;
+        layout->GetLineMetrics(nullptr, 0, &n);
+        return n > 0 ? static_cast<i32>(n) : 1;
+    }
+    Line LineAt(i32 line) const override {
+        Line out{};
+        if (!layout || line < 0) return out;
+        UINT32 n = 0;
+        layout->GetLineMetrics(nullptr, 0, &n);
+        if (n == 0) return out;
+        std::vector<DWRITE_LINE_METRICS> ms(n);
+        if (FAILED(layout->GetLineMetrics(ms.data(), n, &n))) return out;
+        u32 u16Start = 0;
+        f32 top = 0.0f;
+        for (UINT32 i = 0; i < n; ++i) {
+            const DWRITE_LINE_METRICS& m = ms[i];
+            if (static_cast<i32>(i) == line) {
+                out.start = U16ToU8(u16Start);
+                out.end = U16ToU8(u16Start + m.length);
+                out.top = top;
+                out.height = m.height;
+                return out;
+            }
+            u16Start += m.length;
+            top += m.height;
+        }
+        return out;
+    }
+    CaretPos PosOfIndex(i32 byteOffset) const override {
+        CaretPos pos{};
+        if (!layout) return pos;
+        f32 x = 0.0f, y = 0.0f;
+        DWRITE_HIT_TEST_METRICS m{};
+        if (SUCCEEDED(layout->HitTestTextPosition(U8ToU16(byteOffset), FALSE, &x, &y, &m))) {
+            pos.x = x;
+            pos.y = y;
+            pos.height = m.height;
+        }
+        return pos;
+    }
 };
 
 class DWriteTextEngine : public ITextEngine {
@@ -488,10 +532,53 @@ public:
     void PushClip(const Rect& r) override {
         if (!rt_) return;
         rt_->PushAxisAlignedClip(ToRect(r), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        clipKinds_.push_back(0);
+    }
+
+    // 圆角裁剪：D2D 的轴对齐 clip 做不出圆角，用带几何遮罩的 Layer 实现。
+    // 与 PushClip 共用同一条栈：PopClip 按栈顶种类配对弹出（AxisAlignedClip / Layer 不能互弹）。
+    void PushRoundedClip(const Rect& r, f32 radius) override {
+        if (!rt_) return;
+        const f32 rad = std::min(radius, std::min(r.w, r.h) * 0.5f);
+        if (rad <= 0.5f) {
+            PushClip(r);
+            return;
+        }
+        if (!factory_) {
+            PushClip(r);
+            return;
+        }
+        ComPtr<ID2D1RoundedRectangleGeometry> geo;
+        const D2D1_ROUNDED_RECT rr = D2D1::RoundedRect(ToRect(r), rad, rad);
+        if (FAILED(factory_->CreateRoundedRectangleGeometry(rr, geo.Put()))) {
+            PushClip(r);
+            return;
+        }
+        // ★ 关键：D2D 在 Layer 内不能画 ClearType 文本 —— 命中 DirectWrite 的 ClearType 字形会被
+        //   静默丢弃（实测：圆角 Border 里的文字全不见，换成图片就正常）。进层前切 GRAYSCALE，
+        //   出层恢复，嵌套层用栈保存上一个模式。
+        const D2D1_TEXT_ANTIALIAS_MODE prevAa = rt_->GetTextAntialiasMode();
+        textAa_.push_back(prevAa);
+        rt_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        const D2D1_LAYER_PARAMETERS lp = D2D1::LayerParameters(
+            ToRect(r), geo.Get(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+        rt_->PushLayer(lp, nullptr);
+        clipKinds_.push_back(1);
     }
 
     void PopClip() override {
-        if (rt_) rt_->PopAxisAlignedClip();
+        if (!rt_ || clipKinds_.empty()) return;
+        const u8 kind = clipKinds_.back();
+        clipKinds_.pop_back();
+        if (kind == 1) {
+            rt_->PopLayer();
+            if (!textAa_.empty()) {
+                rt_->SetTextAntialiasMode(textAa_.back());
+                textAa_.pop_back();
+            }
+        } else {
+            rt_->PopAxisAlignedClip();
+        }
     }
 
     void DrawText(TextLayout& layout, const Rect& box, const Color& c, HAlign h, VAlign v) override {
@@ -553,6 +640,9 @@ private:
     ID2D1RenderTarget* rt_ = nullptr;
     ID2D1Factory* factory_ = nullptr;
     std::unordered_map<u32, ComPtr<ID2D1SolidColorBrush>> brushes_;
+    std::vector<u8> clipKinds_;  // 与 D2D clip/layer 栈一一对应：0=AxisAlignedClip 1=Layer
+    // 每个 Layer 入层前保存的文本抗锯齿模式（层内必须是 GRAYSCALE，见 PushRoundedClip 注释）
+    std::vector<D2D1_TEXT_ANTIALIAS_MODE> textAa_;
 };
 
 } // namespace

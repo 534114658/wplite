@@ -24,6 +24,11 @@ struct AppOptions {
     // 非空 = 命令行强制覆盖（--theme=csharp-default 等）
     std::string theme;
 
+    // 窗口外观（对应 wp::Window::Frameless / CornerRadius）。
+    // frameless=true：无系统标题栏/边框，标题栏由布局自绘（见 Window::BeginDragMove / Minimize / Maximize）。
+    bool frameless = false;
+    f32 cornerRadius = 0.0f;   // 仅 frameless 生效：>0 请求 Win11 圆角
+
     // 布局（含热重载重建）完成后调用：应用在此把 ViewModel 挂到根元素
     //   root->SetDataContext(&vm);
     std::function<void(Element* root)> onLayoutLoaded;

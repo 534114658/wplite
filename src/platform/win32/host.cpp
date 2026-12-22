@@ -91,6 +91,8 @@ int RunApp(const AppOptions& options) {
         window.OnLayoutLoaded([cb](Element* root) { cb(root); });
     }
 
+    window.Frameless = options.frameless;
+    if (options.frameless) window.CornerRadius = options.cornerRadius;
     window.Show();
 
     if (!window.IsLoaded()) {

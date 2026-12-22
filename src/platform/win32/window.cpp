@@ -119,6 +119,11 @@ struct Window::Impl {
     bool closed = false;
     bool modalRunning = false; // ShowDialog 的嵌套循环正在跑
     bool modalDone = false;    // 本窗口已销毁，唤醒嵌套循环
+
+    // ---- 无边框窗口（Show 时从 Window 属性拷入）----
+    bool frameless = false;
+    f32 resizeBorder = 5.0f;
+    f32 cornerRadius = 0.0f;
 };
 
 namespace {
@@ -306,6 +311,44 @@ LRESULT HandleMessage(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp) {
         return DefWindowProcW(hwnd, msg, wparam, lp);
     }
 
+    case WM_NCCALCSIZE:
+        if (app && app->frameless && wparam) {
+            // 无边框：客户区 = 整窗（不改矩形，直接返回 0）
+            // 最大化时按显示器工作区收边，否则内容会盖住任务栏
+            if (IsZoomed(hwnd)) {
+                auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lp);
+                HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                MONITORINFO mi{};
+                mi.cbSize = sizeof(mi);
+                if (GetMonitorInfoW(mon, &mi)) params->rgrc[0] = mi.rcWork;
+            }
+            return 0;
+        }
+        break;
+
+    case WM_NCHITTEST:
+        if (app && app->frameless) {
+            if (IsZoomed(hwnd)) return HTCLIENT;
+            const POINT pt{ static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp)) };
+            RECT wr{};
+            GetWindowRect(hwnd, &wr);
+            const LONG b = static_cast<LONG>(app->resizeBorder * app->dpi / 96.0f + 0.5f);
+            const bool left = pt.x < wr.left + b;
+            const bool right = pt.x >= wr.right - b;
+            const bool top = pt.y < wr.top + b;
+            const bool bottom = pt.y >= wr.bottom - b;
+            if (top && left) return HTTOPLEFT;
+            if (top && right) return HTTOPRIGHT;
+            if (bottom && left) return HTBOTTOMLEFT;
+            if (bottom && right) return HTBOTTOMRIGHT;
+            if (left) return HTLEFT;
+            if (right) return HTRIGHT;
+            if (top) return HTTOP;
+            if (bottom) return HTBOTTOM;
+            return HTCLIENT;
+        }
+        break;
+
     case WM_ERASEBKGND:
         return 1;
 
@@ -487,6 +530,17 @@ LRESULT HandleMessage(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp) {
 
             Element* hit = app->root->HitTest(p);
             if (LogEnabled("hit")) LogInfo("[hit] 点击 (%.1f, %.1f) -> %s", p.x, p.y, hit ? hit->GetTypeInfo().name.c_str() : "(null)");
+
+            // 无边框窗口：自绘标题栏拖动。命中的元素（或祖先）标了 dragWindow → 发起系统拖动。
+            if (app->frameless && !IsZoomed(hwnd)) {
+                for (Element* e = hit; e; e = e->parent) {
+                    if (e->dragWindowOnPress) {
+                        ReleaseCapture();
+                        SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+                        return 0;
+                    }
+                }
+            }
 
             Element* focusTarget = nullptr;
             for (Element* e = hit; e; e = e->parent) {
@@ -969,7 +1023,13 @@ void Window::Show() {
 
         RECT rc{ 0, 0, static_cast<LONG>(wDip * static_cast<f32>(effectiveDpi) / 96.0f),
                  static_cast<LONG>(hDip * static_cast<f32>(effectiveDpi) / 96.0f) };
-        AdjustWindowRectExForDpi(&rc, WS_OVERLAPPEDWINDOW, FALSE, 0, effectiveDpi);
+        // 无边框窗口：窗口尺寸 = 客户区尺寸（WM_NCCALCSIZE 已把边框吃成 0，不能再用 AdjustWindowRect 加边）
+        impl_->frameless = Frameless;
+        impl_->resizeBorder = ResizeBorder;
+        impl_->cornerRadius = CornerRadius;
+        if (!impl_->frameless) {
+            AdjustWindowRectExForDpi(&rc, WS_OVERLAPPEDWINDOW, FALSE, 0, effectiveDpi);
+        }
 
         if (LogEnabled("window")) LogInfo("[win] create dlg: wDip=%.1f hDip=%.1f dpi=%u -> window=%ldx%ld (Min=%.0fx%.0f)", wDip, hDip,
                 effectiveDpi, rc.right - rc.left, rc.bottom - rc.top, MinWidth, MinHeight);
@@ -994,6 +1054,11 @@ void Window::Show() {
 
         // 标题栏跟随主题（深色主题 → 深色标题栏），否则深色窗口顶着一条白标题栏
         ApplyDwmTitleBar(impl_->hwnd);
+        if (impl_->frameless && impl_->cornerRadius > 0.5f) {
+            // Win11 圆角（DWMWA_WINDOW_CORNER_PREFERENCE = 33；2 = DWMWCP_ROUND）
+            const DWORD cornerPref = 2;
+            DwmSetWindowAttribute(impl_->hwnd, 33, &cornerPref, sizeof(cornerPref));
+        }
 
         RECT client{};
         GetClientRect(impl_->hwnd, &client);        if (!impl_->render.Attach(impl_->hwnd, impl_->dpi, static_cast<u32>(client.right),
@@ -1102,6 +1167,35 @@ void Window::RefreshTheme() {
         ApplyDwmTitleBar(impl_->hwnd);   // 标题栏也跟着换，否则深色窗口顶一条白条
         InvalidateRect(impl_->hwnd, nullptr, FALSE);
     }
+}
+
+// ============================ 无边框窗口 / 窗口操作 ============================
+// 自绘标题栏的 MouseDown 回调里调 BeginDragMove()：走系统拖拽循环，
+// 因此贴边吸附、Win+方向键、双屏拖动都是系统行为（与 WPF DragMove 等价）。
+bool Window::BeginDragMove() {
+    if (!impl_ || !impl_->hwnd || !impl_->frameless) return false;
+    if (IsZoomed(impl_->hwnd)) return false;   // 最大化状态拖动无意义（与 WPF 一致）
+    ::ReleaseCapture();
+    ::SendMessageW(impl_->hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
+    return true;
+}
+
+void Window::Minimize() {
+    if (impl_ && impl_->hwnd) ::ShowWindow(impl_->hwnd, SW_MINIMIZE);
+}
+
+void Window::Maximize() {
+    if (!impl_ || !impl_->hwnd) return;
+    ::ShowWindow(impl_->hwnd, ::IsZoomed(impl_->hwnd) ? SW_RESTORE : SW_MAXIMIZE);
+}
+
+void Window::Restore() {
+    if (!impl_ || !impl_->hwnd) return;
+    if (::IsZoomed(impl_->hwnd) || ::IsIconic(impl_->hwnd)) ::ShowWindow(impl_->hwnd, SW_RESTORE);
+}
+
+bool Window::IsMaximizedWindow() const {
+    return impl_ && impl_->hwnd && ::IsZoomed(impl_->hwnd) != 0;
 }
 
 } // namespace wp

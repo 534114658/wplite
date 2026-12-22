@@ -11,10 +11,10 @@
 
 #include "core/base.h"
 #include <algorithm>
-#include <cstring>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace wp {
 
@@ -23,6 +23,9 @@ constexpr f32 kRowHeight = 40.0f;
 constexpr f32 kEditMinWidth = 130.0f;
 constexpr f32 kEditMaxWidth = 190.0f;
 constexpr f32 kTextPadX = 10.0f;
+constexpr f32 kSingleBoxH = 32.0f;   // 单行编辑框固定高度
+constexpr f32 kScrollbarW = 6.0f;    // 多行内部滚动条宽度
+const char* const kMaskGlyph = "\xE2\x97\x8F";  // ● (3 字节 UTF-8)
 
 bool ShiftDown() { return (::GetKeyState(VK_SHIFT) & 0x8000) != 0; }
 bool CtrlDown() { return (::GetKeyState(VK_CONTROL) & 0x8000) != 0; }
@@ -68,34 +71,98 @@ TextBox::TextBox() {
     committed_ = text;
 }
 
+// 输入区矩形。单行：居中 32 高（有 caption 时占右侧 42%）；多行：撑满整个控件高度。
 Rect TextBox::EditRect() const {
-    // 编辑框高度不要超过控件高度（XML 可能给 height="28" 这种比默认 32 矮的）
-    const f32 h = std::min(32.0f, absBounds.h > 0.0f ? absBounds.h : 32.0f);
-    const f32 y = absBounds.y + (absBounds.h - h) * 0.5f;
-
-    // 没有 caption：编辑框就是整个控件（纯输入框用法，比如"模型目录"这种长路径）
-    // —— 之前这里无论有没有 caption 都按 absBounds.w*0.42 算并靠右放，
-    //    导致 width="272" 的输入框只画出 130 宽还贴在右边，左边一大片空白。
-    if (caption.empty()) {
-        return Rect{ absBounds.x, y, absBounds.w, h };
+    const f32 capW = std::clamp(absBounds.w * 0.42f, kEditMinWidth, kEditMaxWidth);
+    if (multiline) {
+        if (caption.empty()) return absBounds;
+        return Rect{ absBounds.Right() - capW, absBounds.y, capW, absBounds.h };
     }
+    // 单行编辑框高度不要超过控件高度（XML 可能给 height="28" 这种比默认 32 矮的）
+    const f32 h = std::min(kSingleBoxH, absBounds.h > 0.0f ? absBounds.h : kSingleBoxH);
+    const f32 y = absBounds.y + (absBounds.h - h) * 0.5f;
+    // 没有 caption：编辑框就是整个控件
+    if (caption.empty()) return Rect{ absBounds.x, y, absBounds.w, h };
+    return Rect{ absBounds.Right() - capW, y, capW, h };
+}
 
-    // 有 caption：左标签 + 右编辑框（一行"标签 + 输入"的复合控件）
-    const f32 w = std::clamp(absBounds.w * 0.42f, kEditMinWidth, kEditMaxWidth);
-    return Rect{ absBounds.Right() - w, y, w, h };
+// 多行文本内容区（edit 内缩 padding），也是绘制/命中的裁剪矩形
+Rect TextBox::ContentRect() const {
+    const Rect edit = EditRect();
+    return Rect{ edit.x + kTextPadX, edit.y + padding, std::max(10.0f, edit.w - kTextPadX * 2.0f),
+                 std::max(4.0f, edit.h - padding * 2.0f) };
+}
+
+// ---------------- 密码遮罩（显示域 ↔ 文本域） ----------------
+// 显示域：password 时每个码点换成 ●（固定 3 字节）；否则与 text 同构（映射是恒等）。
+std::string TextBox::MaskedText() const {
+    if (!password) return text;
+    std::string out;
+    out.reserve(text.size() + text.size() / 2);
+    size_t i = 0;
+    while (i < text.size()) {
+        i = NextCodepoint(text, i);
+        out += kMaskGlyph;
+    }
+    return out;
+}
+
+size_t TextBox::TextToDisp(size_t textByte) const {
+    if (!password) return std::min(textByte, text.size());
+    size_t i = 0;
+    size_t ord = 0;
+    while (i < text.size() && i < textByte) {
+        i = NextCodepoint(text, i);
+        ++ord;
+    }
+    return ord * 3;
+}
+
+size_t TextBox::DispToText(size_t dispByte) const {
+    if (!password) return std::min(dispByte, text.size());
+    const size_t ord = dispByte / 3;
+    size_t i = 0;
+    for (size_t k = 0; k < ord && i < text.size(); ++k) i = NextCodepoint(text, i);
+    return i;
+}
+
+std::shared_ptr<TextLayout> TextBox::MultiLayout(f32 wrapW) const {
+    const std::string disp = MaskedText();
+    if (!mline_ || mlineSrc_ != disp || mlineWrapW_ != wrapW || mlineFont_ != fontSize) {
+        mline_ = ui::MakeText(disp, fontSize, false, std::max(10.0f, wrapW));
+        mlineSrc_ = disp;
+        mlineWrapW_ = wrapW;
+        mlineFont_ = fontSize;
+    }
+    return mline_;
 }
 
 Size TextBox::MeasureOverride(Size available) {
-    return Size{ available.w > 0.0f ? available.w : 280.0f, kRowHeight };
+    if (!multiline) {
+        return Size{ available.w > 0.0f ? available.w : 280.0f, kRowHeight };
+    }
+    const f32 w = available.w > 0.0f ? available.w : 280.0f;
+    const f32 editW = caption.empty() ? w : std::clamp(w * 0.42f, kEditMinWidth, kEditMaxWidth);
+    const f32 wrapW = std::max(10.0f, editW - kTextPadX * 2.0f);
+    auto lay = MultiLayout(wrapW);
+    const f32 th = lay ? lay->GetSize().h : fontSize * 1.45f;
+    f32 h = std::max(kRowHeight, th + padding * 2.0f);
+    if (maxHeight > 0.0f && h > maxHeight) h = maxHeight;
+    return Size{ w, h };
 }
 
 bool TextBox::WantsHandCursor(Point) const { return true; }
 
-void TextBox::MarkTextDirty() { caretXDirty_ = true; }
+void TextBox::MarkTextDirty() {
+    caretXDirty_ = true;
+    mline_.reset();          // 多行布局缓存失效（下次 MultiLayout 按新文本重建）
+    mlineWrapW_ = -1.0f;
+}
 
 void TextBox::MoveCaretTo(size_t pos, bool extend) {
     caret_ = pos;
     if (!extend) anchor_ = pos; // 不带 Shift 的移动 = 清空选区
+    scrollToCaret_ = true;
     InvalidateVisual();
 }
 
@@ -107,8 +174,8 @@ bool TextBox::AcceptChar(u32 cp) const {
     return false;
 }
 
+// ---------------- 单行光标 x 缓存 ----------------
 // 每个码点边界的 x 偏移，一次性算好缓存起来。
-// 逐字符累加（而不是每步重新排版前缀）是 O(n)，拖动选择时才不会卡。
 void TextBox::EnsureCaretX() const {
     if (!caretXDirty_) return;
 
@@ -135,7 +202,7 @@ f32 TextBox::XAtByte(size_t byteOffset) const {
     return caretX_.empty() ? 0.0f : caretX_.back().second;
 }
 
-// 屏幕 x → 最近的码点边界；越过两端时吸附到首/尾（方便拖出框外仍然选中）
+// 单行：屏幕 x → 最近的码点边界；越过两端时吸附到首/尾（方便拖出框外仍然选中）
 size_t TextBox::HitTestCaret(Point p) const {
     EnsureCaretX();
     const Rect edit = EditRect();
@@ -157,6 +224,20 @@ size_t TextBox::HitTestCaret(Point p) const {
     return best;
 }
 
+// 多行：走 TextLayout::HitTestPoint 精确命中（y 参与定行），x/y 转成内容坐标并加回滚动量
+size_t TextBox::HitTestCaretMulti(Point p) const {
+    const Rect cr = ContentRect();
+    const std::string disp = MaskedText();
+    auto lay = MultiLayout(cr.w);
+    if (!lay) return 0;
+    const f32 lx = p.x - cr.x;
+    const f32 ly = p.y - cr.y + scrollY_;
+    const auto hit = lay->HitTestPoint(lx, std::max(0.0f, ly));
+    size_t dispIdx = hit.index > 0 ? static_cast<size_t>(hit.index) : 0;
+    if (dispIdx > disp.size()) dispIdx = disp.size();
+    return std::min(text.size(), DispToText(dispIdx));
+}
+
 void TextBox::DeleteSelection() {
     if (!HasSelection()) return;
     const size_t a = SelStart();
@@ -164,6 +245,7 @@ void TextBox::DeleteSelection() {
     text.erase(a, b - a);
     caret_ = a;
     anchor_ = a;
+    scrollToCaret_ = true;
     MarkTextDirty();
     InvalidateVisual();
 }
@@ -190,8 +272,6 @@ void TextBox::Commit() {
             const f32 v = std::strtof(next.c_str(), nullptr);
             if (maximum > minimum && (v < minimum || v > maximum)) {
                 // 越界：**不钳制、不回写**，只标错。
-                // 静默钳制会让用户以为自己输的 999 被接受了（只是显示成 100），
-                // 而模型里其实已经不是他输入的值 —— 那是最坏的一种"看起来没事"。
                 char buf[160];
                 std::snprintf(buf, sizeof(buf), "超出范围 %.*f ~ %.*f", static_cast<int>(decimals),
                               static_cast<double>(minimum), static_cast<int>(decimals),
@@ -208,10 +288,15 @@ void TextBox::Commit() {
 
     SetError({});  // 校验通过，清掉错误态
 
-    if (next != text) MarkTextDirty();
+    const bool changed = next != text;
+    if (changed) MarkTextDirty();
     text = next;
-    caret_ = text.size();
-    anchor_ = caret_;
+    if (changed || numeric) {
+        // 单行 / 数值规范化后光标回到末尾（历史行为）；多行文本没被改写时保留用户的光标与选区
+        caret_ = text.size();
+        anchor_ = caret_;
+    }
+    scrollToCaret_ = true;
 
     if (text != committed_) {
         committed_ = text;
@@ -229,10 +314,8 @@ void TextBox::OnPropertyChanged(const char* name) {
         caret_ = text.size();
         anchor_ = caret_;
         MarkTextDirty();
-        // 外部推送意味着源已经改成了合法值（比如命令把值重置回范围里），
-        // 之前那条"超出范围"提示已经过期，必须清掉 ——
-        // 否则会出现"值已经是 10 了，旁边还挂着『超出范围 0~100』"这种自相矛盾的画面。
-        // 只有 Commit() 里显式 SetError 才能设置错误，这里只负责清。
+        scrollToCaret_ = true;
+        // 外部推送意味着源已经改成了合法值，之前那条"超出范围"提示已经过期，必须清掉
         if (!errorText.empty()) {
             errorText.clear();
             OnPropertyChanged("errorText");
@@ -244,9 +327,6 @@ void TextBox::OnPropertyChanged(const char* name) {
 void TextBox::SetFocused(bool f) {
     if (!f && IsFocused()) {
         Commit();               // 失焦即提交，和 WPF 的 LostFocus 语义一致
-        // UpdateSourceTrigger=LostFocus 的绑定在这里才真正回写：
-        // Commit() 改了 text 只触发 OnTargetChanged，而那条路径对 LostFocus 是故意跳过的
-        // （否则每敲一个字符就回写一次，等于没有 LostFocus 语义）。
         UpdateSourceAll();
         anchor_ = caret_;       // 顺手清掉选区高亮
         dragging_ = false;
@@ -256,6 +336,16 @@ void TextBox::SetFocused(bool f) {
 
 bool TextBox::OnMouseDown(Point p) {
     const Rect edit = EditRect();
+    if (multiline) {
+        if (!edit.Contains(p)) return true;
+        const size_t pos = HitTestCaretMulti(p);
+        caret_ = pos;
+        anchor_ = pos;
+        dragging_ = true;
+        scrollToCaret_ = true;
+        InvalidateVisual();
+        return true;
+    }
     if (!edit.Contains(p)) {
         // 点标签区：光标放末尾（并清选区），但仍然接收焦点
         caret_ = text.size();
@@ -267,7 +357,7 @@ bool TextBox::OnMouseDown(Point p) {
 
     const size_t pos = HitTestCaret(p);
     caret_ = pos;
-    anchor_ = pos;      // 按下即建立锚点，后续 NeedMove 拖动时会拉开选区
+    anchor_ = pos;      // 按下即建立锚点，后续拖动时会拉开选区
     dragging_ = true;
     InvalidateVisual();
     return true;
@@ -277,9 +367,10 @@ void TextBox::OnMouseMove(Point p, bool dragging) {
     if (!dragging_ || !dragging) return;
     if (!IsFocused()) return;
 
-    const size_t pos = HitTestCaret(p);
+    const size_t pos = multiline ? HitTestCaretMulti(p) : HitTestCaret(p);
     if (pos == caret_) return;
     caret_ = pos; // anchor_ 不动 → 选区 = [caret_, anchor_)
+    scrollToCaret_ = true;
     InvalidateVisual();
 }
 
@@ -288,9 +379,22 @@ void TextBox::OnMouseUp(Point) {
     InvalidateVisual();
 }
 
+bool TextBox::OnMouseWheel(Point, i32 delta) {
+    if (!multiline) return false;   // 单行没有内部滚动，返回 false 让外层 ScrollViewer 接走
+    const Rect cr = ContentRect();
+    auto lay = MultiLayout(cr.w);
+    if (!lay) return false;
+    const f32 maxScroll = std::max(0.0f, lay->GetSize().h - cr.h);
+    if (maxScroll <= 0.0f) return false;  // 没有溢出：不消费，滚轮穿透给外层（WPF 的滚轮穿透语义）
+    scrollY_ = std::clamp(scrollY_ - static_cast<f32>(delta) / 120.0f * 48.0f, 0.0f, maxScroll);
+    InvalidateVisual();
+    return true;
+}
+
 void TextBox::SelectAll() {
     anchor_ = 0;
     caret_ = text.size();
+    scrollToCaret_ = true;
     InvalidateVisual();
 }
 
@@ -304,10 +408,22 @@ std::string TextBox::SelectedText() const {
 }
 
 bool TextBox::OnChar(u32 cp) {
+    if (readOnly) return true;               // 只读：吃掉字符，不改文本
+    if (cp == '\r' || cp == '\n') {          // 某些输入法把回车送成 WM_CHAR
+        if (multiline) {
+            DeleteSelection();
+            text.insert(caret_, "\n");
+            caret_ += 1;
+            anchor_ = caret_;
+            scrollToCaret_ = true;
+            MarkTextDirty();
+            InvalidateVisual();
+            InvalidateMeasure();
+        }
+        return true;
+    }
     if (cp < 32) return false; // 控制字符走 OnKeyDown
     // IME 组字进行中：字符归 OnImeComposition 管。
-    // 这里再插一遍就会出现"首字母同时在 text 里和组字串里"，
-    // 表现是原文被挤开一位、组字串少了首字母 —— 正是实测到的 ceshi → eshi。
     if (!composition_.empty()) return true;
     if (!AcceptChar(cp)) return true;
 
@@ -317,16 +433,76 @@ bool TextBox::OnChar(u32 cp) {
     text.insert(caret_, ins);
     caret_ += ins.size();
     anchor_ = caret_;
+    scrollToCaret_ = true;
     MarkTextDirty();
     InvalidateVisual();
+    if (multiline) InvalidateMeasure(); // 多行：行数/高度可能变了
     return true;
 }
 
 bool TextBox::OnKeyDown(i32 vk) {
     const bool shift = ShiftDown();
+    const bool ctrl = CtrlDown();
+
+    // ---- 多行垂直导航（上下/翻页）：横向保持当前列（WPF 语义），越界去文档首/尾 ----
+    auto moveVertical = [&](i32 dir, bool page) {
+        const Rect cr = ContentRect();
+        const std::string disp = MaskedText();
+        auto lay = MultiLayout(cr.w);
+        if (!lay) return;
+        const size_t dispCaret = std::min(TextToDisp(caret_), disp.size());
+        const auto cur = lay->PosOfIndex(static_cast<i32>(dispCaret));
+        const f32 lineH = cur.height > 0.0f ? cur.height : fontSize * 1.45f;
+        const f32 total = lay->GetSize().h;
+        f32 targetTop = cur.y + static_cast<f32>(dir) * lineH;
+        if (page) {
+            const f32 perPage = std::max(1.0f, std::floor(cr.h / lineH) - 1.0f);
+            targetTop = cur.y + static_cast<f32>(dir) * lineH * perPage;
+        }
+        if (targetTop < 0.0f) {
+            MoveCaretTo(0, shift);
+            return;
+        }
+        if (targetTop >= total) {
+            MoveCaretTo(text.size(), shift);
+            return;
+        }
+        const auto hit = lay->HitTestPoint(cur.x, targetTop + lineH * 0.5f);
+        size_t dispIdx = hit.index > 0 ? static_cast<size_t>(hit.index) : 0;
+        if (dispIdx > disp.size()) dispIdx = disp.size();
+        MoveCaretTo(std::min(text.size(), DispToText(dispIdx)), shift);
+    };
+
+    // ---- 多行 Home/End：当前行行首/行尾（行尾不含换行符）----
+    auto lineBounds = [&](size_t& outStart, size_t& outEnd) {
+        outStart = 0;
+        outEnd = text.size();
+        const Rect cr = ContentRect();
+        const std::string disp = MaskedText();
+        auto lay = MultiLayout(cr.w);
+        if (!lay) return;
+        const i32 dispCaret = static_cast<i32>(std::min(TextToDisp(caret_), disp.size()));
+        const i32 n = std::max(1, lay->LineCount());
+        TextLayout::Line curLine = lay->LineAt(0);
+        for (i32 i = 0; i < n; ++i) {
+            const auto l = lay->LineAt(i);
+            curLine = l;
+            if (dispCaret <= l.end) break;
+        }
+        i32 ls = curLine.start;
+        i32 le = curLine.end;
+        if (le > ls) {
+            // 行尾若含换行符（'\n'），End 退到换行符前
+            i32 k = le - 1;
+            if (k >= 0 && k < static_cast<i32>(disp.size()) && disp[static_cast<size_t>(k)] == '\n') le = k;
+        }
+        outStart = std::min(text.size(), DispToText(static_cast<size_t>(std::max(0, ls))));
+        outEnd = std::min(text.size(), DispToText(static_cast<size_t>(std::max(0, le))));
+    };
 
     switch (vk) {
     case VK_BACK:
+        if (readOnly) return true;
         if (HasSelection()) {
             DeleteSelection();
         } else if (caret_ > 0) {
@@ -334,12 +510,15 @@ bool TextBox::OnKeyDown(i32 vk) {
             text.erase(prev, caret_ - prev);
             caret_ = prev;
             anchor_ = prev;
+            scrollToCaret_ = true;
             MarkTextDirty();
             InvalidateVisual();
+            if (multiline) InvalidateMeasure();
         }
         return true;
 
     case VK_DELETE:
+        if (readOnly) return true;
         if (HasSelection()) {
             DeleteSelection();
         } else if (caret_ < text.size()) {
@@ -347,6 +526,7 @@ bool TextBox::OnKeyDown(i32 vk) {
             text.erase(caret_, next - caret_);
             MarkTextDirty();
             InvalidateVisual();
+            if (multiline) InvalidateMeasure();
         }
         return true;
 
@@ -366,19 +546,99 @@ bool TextBox::OnKeyDown(i32 vk) {
         }
         return true;
 
+    case VK_UP:
+        if (multiline) {
+            moveVertical(-1, false);
+            return true;
+        }
+        break;
+
+    case VK_DOWN:
+        if (multiline) {
+            moveVertical(+1, false);
+            return true;
+        }
+        break;
+
+    case VK_PRIOR: // PageUp
+        if (multiline) {
+            moveVertical(-1, true);
+            return true;
+        }
+        break;
+
+    case VK_NEXT: // PageDown
+        if (multiline) {
+            moveVertical(+1, true);
+            return true;
+        }
+        break;
+
     case VK_HOME:
+        if (multiline) {
+            if (ctrl) {
+                MoveCaretTo(0, shift);
+            } else {
+                size_t s = 0, e = 0;
+                lineBounds(s, e);
+                MoveCaretTo(s, shift);
+            }
+            return true;
+        }
         MoveCaretTo(0, shift);
         return true;
 
     case VK_END:
+        if (multiline) {
+            if (ctrl) {
+                MoveCaretTo(text.size(), shift);
+            } else {
+                size_t s = 0, e = 0;
+                lineBounds(s, e);
+                MoveCaretTo(e, shift);
+            }
+            return true;
+        }
         MoveCaretTo(text.size(), shift);
         return true;
 
     case VK_RETURN:
+        if (multiline) {
+            if (ctrl) {
+                // Ctrl+Enter = 提交（聊天输入框的通用快捷键）；Enter 仍是换行
+                Commit();
+                UpdateSourceAll();
+                if (onSubmit) {
+                    auto cb = onSubmit;   // 回调里可能清空/重建输入区
+                    cb();
+                }
+                return true;
+            }
+            if (!readOnly) {
+                DeleteSelection();
+                text.insert(caret_, "\n");
+                caret_ += 1;
+                anchor_ = caret_;
+                scrollToCaret_ = true;
+                MarkTextDirty();
+                InvalidateVisual();
+                InvalidateMeasure();
+            }
+            return true;
+        }
         Commit();
         return true;
 
     case VK_ESCAPE:
+        if (multiline) {
+            // 多行不做"Esc 还原"（输入区语义）；有选区先取消选区
+            if (HasSelection()) {
+                anchor_ = caret_;
+                InvalidateVisual();
+                return true;
+            }
+            return false;
+        }
         if (HasSelection()) { // Esc 先取消选区，再按一次才还原
             anchor_ = caret_;
             InvalidateVisual();
@@ -395,44 +655,60 @@ bool TextBox::OnKeyDown(i32 vk) {
         break;
     }
 
-    if (vk == 'A' && CtrlDown()) { // Ctrl+A 全选
+    if (vk == 'A' && ctrl) { // Ctrl+A 全选
         anchor_ = 0;
         caret_ = text.size();
+        scrollToCaret_ = true;
         InvalidateVisual();
         return true;
     }
-    if (vk == 'C' && CtrlDown()) { // Ctrl+C 复制选区
-        if (!HasSelection()) return true; // 吞掉按键，避免落到别的处理
+    if (vk == 'C' && ctrl) { // Ctrl+C 复制选区（密码模式禁止复制，与 WPF PasswordBox 一致）
+        if (password || !HasSelection()) return true;
         const size_t a = SelStart(), b = SelEnd();
         WriteClipboardText(text.substr(a, b - a));
         return true;
     }
-    if (vk == 'X' && CtrlDown()) { // Ctrl+X 剪切
-        if (!HasSelection()) return true;
+    if (vk == 'X' && ctrl) { // Ctrl+X 剪切
+        if (password || readOnly || !HasSelection()) return true;
         const size_t a = SelStart(), b = SelEnd();
         WriteClipboardText(text.substr(a, b - a));
         DeleteSelection();
         InvalidateMeasure();
         return true;
     }
-    if (vk == 'V' && CtrlDown()) { // Ctrl+V 粘贴
+    if (vk == 'V' && ctrl) { // Ctrl+V 粘贴
+        if (readOnly) return true;
         InsertText(ReadClipboardText());
         return true;
     }
     return false;
 }
 
-// 在光标处插入文本（有选区则先删）。单行控件：换行/控制字符一律过滤，
-// 从资源管理器复制一个多行内容粘贴进来也不会把单行框撑坏。
+// 在光标处插入文本（有选区则先删）。
+// 单行：换行/控制字符一律过滤；多行：换行统一成 '\n' 保留。
 void TextBox::InsertText(const std::string& s) {
-    if (s.empty()) return;
+    if (s.empty() || readOnly) return;
     std::string clean;
     clean.reserve(s.size());
-    for (char c : s) {
-        const unsigned char uc = static_cast<unsigned char>(c);
-        if (c == '\r' || c == '\n') continue; // 单行：换行变成直接拼接
-        if (uc < 0x20) continue;              // 其它控制字符丢弃
-        clean.push_back(c);
+    for (size_t i = 0; i < s.size();) {
+        const unsigned char uc = static_cast<unsigned char>(s[i]);
+        if (s[i] == '\r') {
+            if (i + 1 < s.size() && s[i + 1] == '\n') ++i;
+            if (multiline) clean.push_back('\n');
+            ++i;
+            continue;
+        }
+        if (s[i] == '\n') {
+            if (multiline) clean.push_back('\n');
+            ++i;
+            continue;
+        }
+        if (uc < 0x20) { // 其它控制字符丢弃（多字节 UTF-8 的续字节 >= 0x80，不会误伤）
+            ++i;
+            continue;
+        }
+        clean.push_back(s[i]);
+        ++i;
     }
     if (clean.empty()) return;
 
@@ -440,9 +716,10 @@ void TextBox::InsertText(const std::string& s) {
     text.insert(caret_, clean);
     caret_ += clean.size();
     anchor_ = caret_;
+    scrollToCaret_ = true;
     MarkTextDirty();
     InvalidateVisual();
-    InvalidateMeasure(); // 文本长度变了，宽度可能影响布局
+    InvalidateMeasure(); // 文本长度变了，宽度/高度可能影响布局
 }
 
 void TextBox::Render(Painter& p) {
@@ -456,16 +733,112 @@ void TextBox::Render(Painter& p) {
     }
 
     p.FillRoundRect(edit, 6.0f, background);
-    // 边框：聚焦**不变色**，只加粗。
-    // 原来聚焦用 caretColor(#E1E1E1) 比未聚焦的 CardBorder(#A0A0A0) 更浅 —— 越聚焦越看不见。
-    // caretColor 的语义是"光标色"，不该拿来画边框。
-    // 错误态优先于聚焦态：出错时用户最需要看到的是"这里有问题"，不是"这里被选中了"
+    // 边框：聚焦**不变色**，只加粗。错误态优先于聚焦态。
     const bool hasErr = !errorText.empty();
     p.StrokeRoundRect(edit, 6.0f, hasErr ? theme::Tok(ThemeToken::Danger) : theme::Tok(ThemeToken::CardBorder),
                       (hasErr || IsFocused()) ? 1.5f : 1.0f);
 
     const bool showPlaceholder = text.empty() && !placeholder.empty();
 
+    // ================= 多行：折行布局 + 按行选区 + 内部滚动 =================
+    if (multiline) {
+        const Rect cr = ContentRect();
+        const std::string disp = MaskedText();
+        auto lay = MultiLayout(cr.w);
+        const f32 totalH = lay ? lay->GetSize().h : 0.0f;
+        const f32 maxScroll = std::max(0.0f, totalH - cr.h);
+
+        // 光标在显示域的位置（组字期间跟到组字串尾）
+        size_t dispCaretPos = std::min(TextToDisp(caret_), disp.size());
+        if (!composition_.empty()) dispCaretPos += composition_.size();
+        const i32 dispCaret = static_cast<i32>(dispCaretPos);
+
+        scrollY_ = std::clamp(scrollY_, 0.0f, maxScroll);
+        if (scrollToCaret_ && lay) {   // 只有光标动过才强制可见（滚轮浏览不被拉回）
+            const auto cp = lay->PosOfIndex(dispCaret);
+            const f32 lh = cp.height > 0.0f ? cp.height : fontSize * 1.45f;
+            if (cp.y < scrollY_) scrollY_ = cp.y;
+            else if (cp.y + lh > scrollY_ + cr.h) scrollY_ = cp.y + lh - cr.h;
+            scrollY_ = std::clamp(scrollY_, 0.0f, maxScroll);
+            scrollToCaret_ = false;
+        }
+
+        p.PushClip(cr);
+
+        if (showPlaceholder) {
+            auto ph = ui::MakeText(placeholder, fontSize, false, cr.w);
+            if (ph) {
+                p.DrawText(*ph, Rect{ cr.x, cr.y, cr.w, cr.h }, theme::Tok(ThemeToken::TextMuted), HAlign::Left,
+                           VAlign::Top);
+            }
+        } else if (lay) {
+            // 选区底色（按行切矩形）
+            if (HasSelection()) {
+                const i32 selS = static_cast<i32>(TextToDisp(SelStart()));
+                const i32 selE = static_cast<i32>(TextToDisp(SelEnd()));
+                const i32 n = std::max(1, lay->LineCount());
+                for (i32 i = 0; i < n; ++i) {
+                    const auto ln = lay->LineAt(i);
+                    const i32 a = std::max(ln.start, selS);
+                    const i32 b = std::min(ln.end, selE);
+                    if (b <= a) continue;
+                    const f32 x1 = lay->PosOfIndex(a).x;
+                    f32 x2 = (selE >= ln.end) ? lay->GetSize().w : lay->PosOfIndex(b).x;
+                    if (x2 < x1) x2 = x1;
+                    const f32 yTop = cr.y + ln.top - scrollY_;
+                    if (yTop + ln.height < cr.y || yTop > cr.Bottom()) continue;
+                    p.FillRect(Rect{ cr.x + x1, yTop, std::max(1.0f, x2 - x1), ln.height },
+                               theme::Tok(ThemeToken::SelectionBg));
+                }
+            }
+
+            const f32 ty = cr.y - scrollY_;
+            if (composition_.empty()) {
+                p.DrawText(*lay, Rect{ cr.x, ty, cr.w + 4.0f, totalH + 8.0f }, foreground, HAlign::Left, VAlign::Top);
+            } else {
+                // IME 组字：把组字串插进显示串另建布局（组字可见、光标跟到组字尾）
+                const size_t at = std::min(TextToDisp(caret_), disp.size());
+                const std::string tmp = disp.substr(0, at) + composition_ + disp.substr(at);
+                auto tl = ui::MakeText(tmp, fontSize, false, cr.w);
+                if (tl) p.DrawText(*tl, Rect{ cr.x, ty, cr.w + 4.0f, totalH + 40.0f }, foreground, HAlign::Left,
+                                   VAlign::Top);
+            }
+
+            // 光标（有选区不画，和 Windows 一致）
+            if (IsFocused() && !HasSelection()) {
+                const auto cp = lay->PosOfIndex(dispCaret);
+                const f32 cx = cr.x + cp.x;
+                const f32 cy = cr.y + cp.y - scrollY_;
+                const f32 ch = std::max(8.0f, cp.height > 0.0f ? cp.height : fontSize * 1.4f);
+                p.StrokeLine(Point{ cx, cy }, Point{ cx, cy + ch }, caretColor, 1.6f);
+            }
+        }
+        p.PopClip();
+
+        // 内部滚动条（内容超出可视高度才画）
+        if (totalH > cr.h + 0.5f) {
+            const f32 thumbH = std::max(20.0f, cr.h * cr.h / totalH);
+            const f32 thumbY = cr.y + (cr.h - thumbH) * (maxScroll > 0.0f ? scrollY_ / maxScroll : 0.0f);
+            const Rect track{ edit.Right() - kTextPadX * 0.5f - kScrollbarW, cr.y, kScrollbarW, cr.h };
+            p.FillRoundRect(track, kScrollbarW * 0.5f, theme::Tok(ThemeToken::Track));
+            p.FillRoundRect(Rect{ track.x, thumbY, kScrollbarW, thumbH }, kScrollbarW * 0.5f,
+                            theme::Tok(ThemeToken::TextMuted));
+        }
+
+        if (!errorText.empty()) {
+            if (auto errLayout = ui::MakeText(errorText, fontSize - 1.5f, false, 0.0f)) {
+                const f32 ew = errLayout->GetSize().w;
+                const f32 ex = edit.x + edit.w - ew - kTextPadX;
+                if (ex > edit.x + kTextPadX) {
+                    p.DrawText(*errLayout, Rect{ ex, edit.y, ew + 2.0f, 18.0f }, theme::Tok(ThemeToken::Danger),
+                               HAlign::Left, VAlign::Middle);
+                }
+            }
+        }
+        return;
+    }
+
+    // ================= 单行（原逻辑，保持行为不变） =================
     EnsureCaretX();
 
     // 文本超出可视宽度时，按光标位置左移（简易横向滚动）
@@ -476,9 +849,7 @@ void TextBox::Render(Painter& p) {
 
     p.PushClip(Rect{ edit.x + kTextPadX, edit.y, avail, edit.h });
 
-    // 选区底色（画在文字下面）。
-    // 用 SelectionBg 而不是 caretColor + 半透明：caretColor 是浅灰（#E1E1E1），
-    // 乘 0.55 叠在 ChipBg(#EDEDED) 上只剩 #E5E5E5 —— 和背景差 8/255，拖选时看起来没反应。
+    // 选区底色（画在文字下面）
     if (HasSelection() && !showPlaceholder) {
         const f32 x1 = XAtByte(SelStart()) + shift;
         const f32 x2 = XAtByte(SelEnd()) + shift;
@@ -486,16 +857,15 @@ void TextBox::Render(Painter& p) {
                    theme::Tok(ThemeToken::SelectionBg));
     }
 
-    auto layout = ui::MakeText(showPlaceholder ? placeholder : text, fontSize, false, 0.0f);
+    const std::string shown = password ? MaskedText() : text;
+    auto layout = ui::MakeText(showPlaceholder ? placeholder : shown, fontSize, false, 0.0f);
     p.DrawText(*layout, Rect{ edit.x + kTextPadX + shift, edit.y, 4000.0f, edit.h },
                showPlaceholder ? theme::Tok(ThemeToken::TextMuted) : foreground, HAlign::Left, VAlign::Middle);
 
     // 组字进行中：文本要分两段画，光标后的内容右移让位给组字串。
-    // 原来把 text 整串一次画完、组字串又叠在光标处，结果组字串和光标后的字互相压住
-    // （实测「可输入任意文|本」打 ceshi，c 和「本」重叠成一片，看起来像首字母丢了）。
     if (IsFocused() && !composition_.empty() && !showPlaceholder) {
-        const std::string before = text.substr(0, caret_);
-        const std::string after = text.substr(caret_);
+        const std::string before = shown.substr(0, std::min(TextToDisp(caret_), shown.size()));
+        const std::string after = shown.substr(std::min(TextToDisp(caret_), shown.size()));
         const f32 x0 = edit.x + kTextPadX + shift;
 
         f32 beforeW = 0.0f;
@@ -538,8 +908,7 @@ void TextBox::Render(Painter& p) {
     }
     p.PopClip();
 
-    // 错误提示：画在输入框右端（框内，右对齐）。不占布局空间 ——
-    // 让错误文本参与测量会导致"一出错整个面板的布局就跳一下"，比不显示还烦。
+    // 错误提示：画在输入框右端（框内，右对齐）。不占布局空间
     if (!errorText.empty()) {
         if (auto errLayout = ui::MakeText(errorText, fontSize - 1.5f, false, 0.0f)) {
             const f32 ew = errLayout->GetSize().w;
@@ -553,12 +922,19 @@ void TextBox::Render(Painter& p) {
 }
 
 // ---------------- IME 组字 ----------------
-// 分工：这里只管"组字串画在哪、上屏插到哪"，跟 IMM32 打交道的是 window.cpp。
-// 组字串不写进 text —— 用户在输入法里按 Esc 就该什么都不留，
-// 混进 text 就得靠"记住原值再还原"，那是自找麻烦。
-
 bool TextBox::GetImeCaretRect(Rect& out) const {
     if (!IsFocused() || !visible) return false;
+    if (readOnly) return false;
+    if (multiline) {
+        const Rect cr = ContentRect();
+        auto lay = MultiLayout(cr.w);
+        if (!lay) return false;
+        const std::string disp = MaskedText();
+        const i32 dispCaret = static_cast<i32>(std::min(TextToDisp(caret_), disp.size()));
+        const auto cp = lay->PosOfIndex(dispCaret);
+        out = Rect{ cr.x + cp.x, cr.y + cp.y - scrollY_, 1.5f, std::max(8.0f, cp.height) };
+        return true;
+    }
     const Rect edit = EditRect();
     EnsureCaretX();
     // 插入点放在文本光标右侧；宽度给 1.5px 只是为了有个矩形，候选窗只用左上角
@@ -580,6 +956,7 @@ void TextBox::OnImeResult(const std::wstring& accepted) {
     compositionCaret_ = 0;
     if (!accepted.empty()) InsertText(ToUtf8(accepted));
     InvalidateVisual();
+    if (multiline) InvalidateMeasure();
 }
 
 void TextBox::OnImeCancel() {
@@ -597,6 +974,12 @@ WP_TYPE_BEGIN(TextBox, "TextBox", Element)
     WP_PROP(ti, TextBox, "maximum", maximum, wp::Value::From(0.0f), wp::Prop_AffectsRender);
     WP_PROP(ti, TextBox, "decimals", decimals, wp::Value::From(i32{ 2 }), wp::Prop_AffectsRender);
     WP_PROP(ti, TextBox, "fontSize", fontSize, wp::Value::From(13.0f), wp::Prop_AffectsMeasure);
+    // 多行 / 只读 / 密码（2026-12-19）
+    WP_PROP(ti, TextBox, "multiline", multiline, wp::Value::From(false), wp::Prop_AffectsMeasure);
+    WP_PROP(ti, TextBox, "readOnly", readOnly, wp::Value::From(false), wp::Prop_AffectsRender);
+    WP_PROP(ti, TextBox, "password", password, wp::Value::From(false), wp::Prop_AffectsMeasure);
+    WP_PROP(ti, TextBox, "maxHeight", maxHeight, wp::Value::From(kUndefined), wp::Prop_AffectsMeasure);
+    WP_PROP(ti, TextBox, "padding", padding, wp::Value::From(8.0f), wp::Prop_AffectsMeasure);
     WP_PROP_THEME(ti, TextBox, "caretColor", caretColor, ThemeToken::TextPrimary, wp::Prop_AffectsRender);
     WP_PROP_THEME(ti, TextBox, "background", background, ThemeToken::ChipBg, wp::Prop_AffectsRender);
     WP_PROP_THEME(ti, TextBox, "foreground", foreground, ThemeToken::TextPrimary, wp::Prop_AffectsRender);

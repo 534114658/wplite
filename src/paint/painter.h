@@ -34,6 +34,30 @@ public:
     virtual Hit HitTestPoint(f32 x, f32 y) const { return {}; }
     // 码点边界 → 该边界的前导 x（越界按末尾处理）。
     virtual f32 XOfIndex(i32 utf8ByteOffset) const { return 0.0f; }
+
+    // ---- 行度量 / 位置（多行文本控件用：按行画选区、按行上下移动、光标矩形）----
+    // 单行/未实现的布局默认返回"1 行、全量区间"，调用方不必判空。
+    struct Line {
+        i32 start = 0;      // 行首 UTF-8 字节偏移
+        i32 end = 0;        // 行尾 UTF-8 字节偏移（含行尾换行符）
+        f32 top = 0.0f;     // 行顶 y（相对 layout 原点）
+        f32 height = 0.0f;  // 行高
+    };
+    struct CaretPos {
+        f32 x = 0.0f;
+        f32 y = 0.0f;       // 所在行行顶（相对 layout 原点）
+        f32 height = 0.0f;  // 所在行行高
+    };
+    virtual i32 LineCount() const { return 1; }
+    virtual Line LineAt(i32 line) const {
+        (void)line;
+        Line l;
+        l.start = 0;
+        l.end = static_cast<i32>(0);
+        return l;
+    }
+    // 码点边界 → 该处插入点的 x / 行顶 y / 行高。
+    virtual CaretPos PosOfIndex(i32 utf8ByteOffset) const { return {}; }
 };
 
 class ITextEngine {
@@ -135,6 +159,12 @@ public:
     virtual void FillPolygon(const std::vector<Point>& pts, const Color& c) = 0;
 
     virtual void PushClip(const Rect& r) = 0;
+    // 圆角裁剪（Border 圆角裁子内容 / 缩略图圆角）：与 PushClip 共用同一栈，PopClip 配对弹出。
+    // 默认退化成矩形裁剪（非 D2D 后端可用），D2D 实现走几何遮罩图层（真圆角）。
+    virtual void PushRoundedClip(const Rect& r, f32 radius) {
+        (void)radius;
+        PushClip(r);
+    }
     virtual void PopClip() = 0;
 
     virtual void DrawText(TextLayout& layout, const Rect& box, const Color& c, HAlign h = HAlign::Left,

@@ -75,6 +75,22 @@ public:
     f32 MinWidth = 460.0f;
     f32 MinHeight = 420.0f;
 
+    // ---------------- 无边框窗口（自定义标题栏；WPF WindowStyle=None + WindowChrome 对应物）----
+    // 需在 Show() 之前设置。设了之后：系统标题栏/边框去掉，客户区 = 整个窗口；
+    // ResizeBorder 像素的边缘仍可拖拽缩放（WM_NCHITTEST）；自绘标题栏的 MouseDown 里调
+    // BeginDragMove() 即可拖动窗口（等价 WPF Window.DragMove）。
+    bool Frameless = false;
+    f32 ResizeBorder = 5.0f;   // 无边框时可缩放边缘厚度（DIP）
+    f32 CornerRadius = 0.0f;   // >0 时请求 DWM Win11 圆角（DIP）
+
+    // ---------------- 窗口操作（等价 WPF WindowState / DragMove）----
+    bool BeginDragMove();      // 开始系统拖动（直到松手/Alt+F4 等）；返回是否成功
+    void Minimize();
+    void Maximize();           // 切换 最大化 ↔ 还原
+    void Restore();
+    // 不能叫 IsMaximized：winuser.h 有同名宏（展开成 IsZoomed）
+    bool IsMaximizedWindow() const;
+
     // ---------------- 事件 ----------------
     // 每次布局（重新）加载完成后触发，参数是新的根元素。
     // 热重载重建树后也会触发 —— 在这里重新 FindById 挂 clickHandler 才是对的。

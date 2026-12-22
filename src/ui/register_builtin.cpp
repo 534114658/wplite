@@ -1,6 +1,9 @@
 ﻿#include "ui/register_builtin.h"
 
 #include "core/base.h"
+#include "core/base.h"
+#include "ui/containers/border.h"
+#include "ui/containers/expander.h"
 #include "ui/containers/group_box.h"
 #include "ui/containers/grid.h"
 #include "ui/containers/hstack.h"
@@ -10,9 +13,11 @@
 #include "ui/containers/wrap_panel.h"
 #include "ui/containers/vstack.h"
 #include "ui/controls/button.h"
+#include "ui/controls/toggle_button.h"
 #include "meta/converter.h"
 #include "ui/controls/chart.h"
 #include "ui/controls/tooltip.h"
+#include "ui/controls/virtual_list_view.h"
 #include "ui/controls/check_box.h"
 #include "ui/controls/combo_box.h"
 #include "ui/controls/data_grid.h"
@@ -50,6 +55,8 @@ void RegisterBuiltinTypes() {
     (void)ModalOverlay::StaticType();
     (void)Splitter::StaticType();
     (void)WrapPanel::StaticType();
+    (void)Border::StaticType();
+    (void)Expander::StaticType();
     (void)TextBlock::StaticType();
     (void)TextBox::StaticType();
     (void)Separator::StaticType();
@@ -70,6 +77,8 @@ void RegisterBuiltinTypes() {
     (void)ContextMenu::StaticType();
     (void)RoiImageBox::StaticType();
     (void)Button::StaticType();
+    (void)ToggleButton::StaticType();
+    (void)VirtualListView::StaticType();
 
     LogInfo("[wp] 已注册 %zu 个元素类型", AllTypes().size());
 }

@@ -20,6 +20,11 @@ public:
     Color hintText = theme::Tok(ThemeToken::TextMuted);
     f32 cornerRadius = 8.0f;
     f32 minZoom = 0.05f;
+    // 图像拉伸方式（WPF Image.Stretch 对应物）：
+    //   uniform       = 默认：适应视口 + 滚轮缩放 + 拖拽平移
+    //   uniformToFill = 铺满并裁掉溢出（缩略图方框常用，等价 WPF UniformToFill）
+    //   fill          = 非等比拉伸铺满
+    std::string stretch = "uniform";
     f32 maxZoom = 40.0f;
 
     // 叠加层绘制：图像坐标 → 屏幕坐标由调用方用 ImageToScreen 换算。
