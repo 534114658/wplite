@@ -198,7 +198,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         }
 
         // ---- 发送（按钮 / 输入框 Ctrl+Enter） ----
-        auto doSend = [&msgs, root]() {
+        auto doSend = [&msgs, root, &main]() {
             auto* input = dynamic_cast<wp::TextBox*>(root->FindById("input"));
             auto* vlist = dynamic_cast<wp::VirtualListView*>(root->FindById("vlist"));
             if (!input || !vlist) return;
@@ -229,6 +229,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                           vlist->RealizedCount());
             SetText(root, "status", buf);
             wp::LogInfo("[chatkit] %s", buf);
+            // 点「发送」按钮会把焦点转到按钮上（输入框失焦 → 显示占位提示、没有光标）。
+            // 聊天输入框的常规语义：发完焦点回到输入框，可以接着打字（Ctrl+Enter 路径本来就还在输入框）。
+            main.RequestFocus(input);
         };
         if (auto* btn = dynamic_cast<wp::Button*>(root->FindById("btnSend"))) btn->clickHandler = doSend;
         if (auto* input = dynamic_cast<wp::TextBox*>(root->FindById("input"))) input->onSubmit = doSend;

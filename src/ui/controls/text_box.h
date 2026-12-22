@@ -70,6 +70,9 @@ public:
     void SetFocused(bool f) override;
     bool WantsHandCursor(Point p) const override;
     void OnPropertyChanged(const char* name) override;
+    // 光标闪烁（WPF CaretBrush 行为）：聚焦且无选区时约 530ms 翻转一次显隐；
+    // 获焦 / 移动光标 / 改文本 / 点选会把相位重置成"可见"起点（否则打字时光标可能恰好熄灭）。
+    u64 CaretBlinkPhase() const override;   // 相位编号（≥1；不闪 = 0），宿主比对变化后重绘
     WP_OBJECT_BODY(TextBox)
     // ---- IME 组字 ----
     bool GetImeCaretRect(Rect& out) const override;
@@ -111,6 +114,11 @@ private:
     size_t compositionCaret_ = 0;  // 组字串内的光标（UTF-8 字节偏移）
     mutable std::vector<std::pair<size_t, f32>> caretX_; // (字节偏移, 相对文本起点的 x)
     mutable bool caretXDirty_ = true;
+    // ---- 光标闪烁相位 ----
+    static constexpr u64 kCaretBlinkMs = 530;   // 显/隐各 530ms（和 Windows 光标节奏一致）
+    bool CaretOn() const;                // 当前相位光标该不该画（未聚焦/有选区 = 不画）
+    void RestartCaretBlink() const;      // 相位重置为"可见"起点（mutable：Render/事件里都能调）
+    mutable u64 caretBlinkT0_ = 0;       // 相位起点（GetTickCount64 毫秒）
     // ---- 多行状态 ----
     mutable std::shared_ptr<TextLayout> mline_;  // 多行布局（显示串）
     mutable std::string mlineSrc_;              // 布局对应的显示串

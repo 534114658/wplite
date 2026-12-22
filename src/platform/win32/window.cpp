@@ -105,6 +105,7 @@ struct Window::Impl {
     bool rightCaptureMoved = false;  // 右键拖动超过阈值 = 拖动（画笔擦除等），抬起不补发 Click
     Element* hovered = nullptr;
     Element* focused = nullptr;
+    u64 blinkPhase = 0;   // 上次画到的光标闪烁相位（定时器比对变化后重绘）
 
     Object* dataContext = nullptr;
 
@@ -430,6 +431,14 @@ LRESULT HandleMessage(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lp) {
                             InvalidateRect(hwnd, nullptr, FALSE);
                         }
                     }
+                }
+            }
+            // 光标闪烁：聚焦控件返回相位编号（TextBox 才会非 0），相位变了才重绘一次（~530ms）。
+            {
+                const u64 phase = app->focused ? app->focused->CaretBlinkPhase() : 0;
+                if (phase != app->blinkPhase) {
+                    app->blinkPhase = phase;
+                    InvalidateRect(hwnd, nullptr, FALSE);
                 }
             }
             return 0;

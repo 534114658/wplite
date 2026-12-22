@@ -157,12 +157,30 @@ void TextBox::MarkTextDirty() {
     caretXDirty_ = true;
     mline_.reset();          // 多行布局缓存失效（下次 MultiLayout 按新文本重建）
     mlineWrapW_ = -1.0f;
+    RestartCaretBlink();     // 文本变了：光标立刻回到"可见"相位
+}
+
+// ---------------- 光标闪烁 ----------------
+// 相位从 caretBlinkT0_ 起每 kCaretBlinkMs 翻转一次。重置时机：获焦 / 移动光标 /
+// 改文本 / 点选 —— 操作后立刻能看到光标（否则打字时光标可能恰好处于熄灭相位）。
+void TextBox::RestartCaretBlink() const { caretBlinkT0_ = ::GetTickCount64(); }
+
+bool TextBox::CaretOn() const {
+    if (!IsFocused() || HasSelection()) return false;
+    return ((::GetTickCount64() - caretBlinkT0_) / kCaretBlinkMs) % 2u == 0u;
+}
+
+u64 TextBox::CaretBlinkPhase() const {
+    if (!IsFocused() || HasSelection()) return 0;   // 不闪烁
+    // +1：相位从 1 起，跟"不闪 = 0"区分开（否则刚获焦时 0→0 不触发重绘）
+    return ((::GetTickCount64() - caretBlinkT0_) / kCaretBlinkMs) + 1u;
 }
 
 void TextBox::MoveCaretTo(size_t pos, bool extend) {
     caret_ = pos;
     if (!extend) anchor_ = pos; // 不带 Shift 的移动 = 清空选区
     scrollToCaret_ = true;
+    RestartCaretBlink();
     InvalidateVisual();
 }
 
@@ -309,6 +327,7 @@ void TextBox::Commit() {
         // 单行 / 数值规范化后光标回到末尾（历史行为）；多行文本没被改写时保留用户的光标与选区
         caret_ = text.size();
         anchor_ = caret_;
+        RestartCaretBlink();
     }
     scrollToCaret_ = true;
 
@@ -352,6 +371,7 @@ void TextBox::SetFocused(bool f) {
         dragging_ = false;
     }
     Element::SetFocused(f);
+    if (f) RestartCaretBlink();   // 获焦：光标从"可见"相位开始闪
 }
 
 bool TextBox::OnMouseDown(Point p) {
@@ -363,6 +383,7 @@ bool TextBox::OnMouseDown(Point p) {
         anchor_ = pos;
         dragging_ = true;
         scrollToCaret_ = true;
+        RestartCaretBlink();
         InvalidateVisual();
         return true;
     }
@@ -371,6 +392,7 @@ bool TextBox::OnMouseDown(Point p) {
         caret_ = text.size();
         anchor_ = caret_;
         dragging_ = false;
+        RestartCaretBlink();
         InvalidateVisual();
         return true;
     }
@@ -379,6 +401,7 @@ bool TextBox::OnMouseDown(Point p) {
     caret_ = pos;
     anchor_ = pos;      // 按下即建立锚点，后续拖动时会拉开选区
     dragging_ = true;
+    RestartCaretBlink();
     InvalidateVisual();
     return true;
 }
@@ -391,6 +414,7 @@ void TextBox::OnMouseMove(Point p, bool dragging) {
     if (pos == caret_) return;
     caret_ = pos; // anchor_ 不动 → 选区 = [caret_, anchor_)
     scrollToCaret_ = true;
+    RestartCaretBlink();
     InvalidateVisual();
 }
 
@@ -415,6 +439,7 @@ void TextBox::SelectAll() {
     anchor_ = 0;
     caret_ = text.size();
     scrollToCaret_ = true;
+    RestartCaretBlink();
     InvalidateVisual();
 }
 
@@ -823,15 +848,18 @@ void TextBox::Render(Painter& p) {
                 if (tl) p.DrawText(*tl, Rect{ cr.x, ty, cr.w + 4.0f, totalH + 40.0f }, foreground, HAlign::Left,
                                    VAlign::Top);
             }
-
-            // 光标（有选区不画，和 Windows 一致）
-            if (IsFocused() && !HasSelection()) {
-                const auto cp = lay->PosOfIndex(dispCaret);
-                const f32 cx = cr.x + cp.x;
-                const f32 cy = cr.y + cp.y - scrollY_;
-                const f32 ch = std::max(8.0f, cp.height > 0.0f ? cp.height : fontSize * 1.4f);
-                p.StrokeLine(Point{ cx, cy }, Point{ cx, cy + ch }, caretColor, 1.6f);
-            }
+        }
+        // 光标（有选区不画，和 Windows 一致；闪烁走 CaretOn 相位）。
+        // ★ 放在 if/else 外面：text 为空显示 placeholder 时也要画光标 —— 原先只在
+        //   else-if(lay) 分支里画，空的多行输入框点进去只有占位提示、没有光标（"点空白没光标"）。
+        //   组字期间保持常显（光标跟组字串尾，不闪）。
+        const bool caretVisible = (!composition_.empty() && IsFocused() && !HasSelection()) || CaretOn();
+        if (lay && caretVisible) {
+            const auto cp = lay->PosOfIndex(dispCaret);
+            const f32 cx = cr.x + cp.x;
+            const f32 cy = cr.y + cp.y - scrollY_;
+            const f32 ch = std::max(8.0f, cp.height > 0.0f ? cp.height : fontSize * 1.4f);
+            p.StrokeLine(Point{ cx, cy }, Point{ cx, cy + ch }, caretColor, 1.6f);
         }
         p.PopClip();
 
@@ -921,8 +949,8 @@ void TextBox::Render(Painter& p) {
         return;
     }
 
-    // 光标：有选区时不画（和 Windows 一致，避免光标闪在选区里）
-    if (IsFocused() && !HasSelection()) {
+    // 光标：有选区时不画（和 Windows 一致，避免光标闪在选区里）；闪烁走 CaretOn 相位
+    if (CaretOn()) {
         const f32 cx = edit.x + kTextPadX + caretOffset + shift;
         p.StrokeLine(Point{ cx, edit.y + 7.0f }, Point{ cx, edit.y + edit.h - 7.0f }, caretColor, 1.6f);
     }

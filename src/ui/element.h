@@ -227,6 +227,12 @@ public:
         (void)out;
         return false;
     }
+    // ---- 光标闪烁 ----
+    // 返回"光标闪烁相位编号"：每次显↔隐切换后值会变（≥1）；0 = 不闪 / 不需要光标。
+    // 宿主动画定时器（16ms）每帧查一次并与上次比对：变了才重绘一次（约 530ms 一次）。
+    // （★ 不能返回"下次切换的绝对时刻"再用 now>=next 判断：相位已翻过之后
+    //   再查会返回再下一个边界，条件永远不成立 → 光标不闪，实测踩过。）
+    virtual u64 CaretBlinkPhase() const { return 0; }
     // 组字进行中（用户还没确认）。text 是当前组字串，caret 是光标在其中的字符下标。
     virtual void OnImeComposition(const std::wstring& text, i32 caret) {
         (void)text;
