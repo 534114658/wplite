@@ -50,6 +50,7 @@
 #include "ui/controls/combo_box.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/image_view.h"
+#include "ui/controls/point_cloud_view.h"
 #include "ui/controls/list_box.h"
 #include "ui/controls/radio_group.h"
 #include "ui/controls/separator.h"

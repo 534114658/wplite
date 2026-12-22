@@ -66,6 +66,7 @@ set(WPLITE_SOURCES
   src/ui/controls/image_view.cpp
   src/ui/controls/roi_image_box.cpp
   src/ui/controls/roi_shape.cpp
+  src/ui/controls/point_cloud_view.cpp
   src/platform/win32/host.cpp
   src/platform/win32/window.cpp
   src/platform/win32/application.cpp
@@ -227,13 +228,21 @@ add_custom_command(TARGET polish_demo POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
           ${CMAKE_CURRENT_SOURCE_DIR}/apps/theme-demo/themes/ocean-blue.xml
           $<TARGET_FILE_DIR:polish_demo>/themes/ocean-blue.xml)
+# ============================================================
+# Demo 18：点云显示（PointCloudView：轨道相机 + 软件投影光栅化）
+# ============================================================
+add_executable(pointcloud_demo WIN32 apps/pointcloud-demo/main.cpp)
+target_link_libraries(pointcloud_demo PRIVATE wplite)
+wp_embed_layout(pointcloud_demo pointclouddemo kLayoutXml
+  ${CMAKE_CURRENT_SOURCE_DIR}/apps/pointcloud-demo/layout.xml)
+
 # 所有 demo 共用 apps/common 下的 app_args.h（命令行解析不能在每个 demo 里各写一遍）
 # 全部 demo 都要接 --theme：深色面板/仪表盘是重点场景，任何界面都得能一键切深色验证
 #（此前只有 3 个 demo 接了 --theme，深色场景没法在多数 demo 上验）。
 foreach (demo_target
          binding_demo nav_demo multi_window_demo widget_ext_demo
          invoke_demo file_dialog_demo multiline_test param_panel data_demo grid_demo
-         p5_demo theme_demo dashboard_demo perf_demo reload_demo polish_demo)
+         p5_demo theme_demo dashboard_demo perf_demo reload_demo polish_demo pointcloud_demo)
   if (TARGET ${demo_target})
     target_include_directories(${demo_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/apps)
   endif()

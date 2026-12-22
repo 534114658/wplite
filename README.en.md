@@ -24,7 +24,7 @@ moment you save. **The core library has zero third-party dependencies.**
 
 **What it is**: a small, vertically focused framework for three kinds of UI — **parameter panels**,
 **data dashboards**, and **image annotation tools**.
-18 control files + 8 containers + 4 themes + data binding + overlay channel + cross-thread invoke +
+19 control files + 8 containers + 4 themes + data binding + overlay channel + cross-thread invoke +
 a chart control family.
 
 **What it is not**: no visual designer, no custom render pipeline (uses Direct2D directly), no
@@ -45,7 +45,7 @@ development.
 | Window & app | `wp::Window` (Show/ShowDialog/Close/Owner/DataContext) + `wp::Application` (Run/ShutdownMode) + `Application::BeginInvoke` for cross-thread UI updates (`src/platform/win32/`) |
 | Paint & text | `Painter` pure-virtual interface + Direct2D implementation; `ITextEngine` + DirectWrite implementation (`src/paint/`) |
 | XML & hot reload | Hand-rolled minixml (line-numbered errors) → DOM → object tree; mtime polling for hot reload (`src/markup/`) |
-| Controls | `Button` / `CheckBox` / `RadioGroup` / `ComboBox` / `TextBlock` / `TextBox` / `Slider` / `ListBox` / `DataGrid` (editable) / `DatePicker` / `LogView` / `Separator` / `ImageView` / `RoiImageBox` / `ContextMenu` / `Tooltip`; charts: `LineChart` (with SPC reference lines) / `BarChart` / `Gauge` / `StatCard` / `StatusLight` / `ProgressRing` (`src/ui/controls/`) |
+| Controls | `Button` / `CheckBox` / `RadioGroup` / `ComboBox` / `TextBlock` / `TextBox` / `Slider` / `ListBox` / `DataGrid` (editable) / `DatePicker` / `LogView` / `Separator` / `ImageView` / `RoiImageBox` / `PointCloudView` / `ContextMenu` / `Tooltip`; charts: `LineChart` (with SPC reference lines) / `BarChart` / `Gauge` / `StatCard` / `StatusLight` / `ProgressRing` (`src/ui/controls/`) |
 | Containers | `VStack` / `HStack` / `WrapPanel` / `Grid` / `GroupBox` / `ScrollViewer` / `Splitter` / `ModalOverlay` (`src/ui/containers/`) |
 | Themes | 19 semantic tokens + 4 palettes (`macos-light` / `dark` / `csharp-default` / `vscode-dark`); press F2 to cycle |
 | Data binding | `{Binding Path=x, Mode=TwoWay}`: multi-level paths / Converter / UpdateSourceTrigger / commands / error flow / collection binding (`ObservableList`) |
@@ -99,7 +99,7 @@ Common attributes: `id` `width` `height` `visible`.
 
 ---
 
-## Demo programs (16)
+## Demo programs (17)
 
 | Program | What it shows |
 |---|---|
@@ -119,6 +119,7 @@ Common attributes: `id` `width` `height` `visible`.
 | `grid_demo.exe` | Grid layout + row/column spans |
 | `p5_demo.exe` | Binding depth: multi-level paths / Converter / commands / error flow |
 | `invoke_demo.exe` | Cross-thread `Application::BeginInvoke`: background UI updates / long task keeps UI responsive / 100-task burst |
+| `pointcloud_demo.exe` | Point cloud display: `PointCloudView` orbit camera / left-drag rotate / right-drag pan / wheel zoom / per-point colors (software projection + z-buffer raster) |
 
 > All demos accept `--theme=<name>` (dark check: `dashboard_demo.exe --theme=vscode-dark`).
 > The output directory contains **only exes, no xml** — layouts are compiled into the exe.
@@ -168,7 +169,7 @@ re-rasterization, not bitmap stretching).
 ```
 src/            framework source (core / meta / theme / paint / markup / ui / platform)
 include/        public header wplite/wplite.h
-apps/           16 demo programs (one directory each, with layout.xml)
+apps/           17 demo programs (one directory each, with layout.xml)
 cmake/          layout embedding script
 tools/          helper scripts
 docs/screenshots/  README screenshots

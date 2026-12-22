@@ -1,0 +1,12 @@
+﻿<Window title="点云显示 · WpfLite" width="1120" height="800">
+  <VStack padding="16" spacing="10">
+    <TextBlock text="点云显示（PointCloudView）" fontSize="20" bold="true"/>
+    <TextBlock text="合成点云：螺旋线 + 波纹面。左键拖拽旋转 · 右键拖拽平移 · 滚轮缩放" fontSize="12"/>
+    <PointCloudView id="cloud" height="600"/>
+    <HStack spacing="10">
+      <Button id="btnReset" text="重置视角"/>
+      <Button id="btnNew" text="换一批点" ghost="true"/>
+    </HStack>
+    <TextBlock id="status" text="" fontSize="12"/>
+  </VStack>
+</Window>

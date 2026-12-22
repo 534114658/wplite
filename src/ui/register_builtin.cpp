@@ -21,6 +21,7 @@
 #include "ui/controls/item.h"
 #include "ui/controls/list_box.h"
 #include "ui/controls/log_view.h"
+#include "ui/controls/point_cloud_view.h"
 #include "ui/controls/context_menu.h"
 #include "ui/controls/roi_image_box.h"
 #include "ui/controls/radio_group.h"
@@ -57,6 +58,7 @@ void RegisterBuiltinTypes() {
     (void)RadioGroup::StaticType();
     (void)ComboBox::StaticType();
     (void)ImageView::StaticType();
+    (void)PointCloudView::StaticType();
     (void)DataGrid::StaticType();
     (void)DatePicker::StaticType();
     // 图表控件族（P7）：在 DataGrid 之后，它们之间没有依赖关系，放哪都行

@@ -21,7 +21,7 @@
 ## 项目概述
 
 **是什么**：面向垂直领域的小型框架，为三类界面服务 —— **参数配置面板**、**数据仪表盘**、**图像标注工具**。
-18 个控件文件 + 8 个容器 + 4 套主题 + 数据绑定 + 浮层通道 + 跨线程 Invoke + 图表控件族。
+19 个控件文件 + 8 个容器 + 4 套主题 + 数据绑定 + 浮层通道 + 跨线程 Invoke + 图表控件族。
 
 **不是什么**：不做可视化设计器、不自研渲染管线（直接用 Direct2D）、不做跨平台（`Painter` 接口已留）。
 
@@ -39,7 +39,7 @@
 | 窗口与应用 | `wp::Window`（Show/ShowDialog/Close/Owner/DataContext）+ `wp::Application`（Run/ShutdownMode）+ `Application::BeginInvoke` 跨线程刷 UI（`src/platform/win32/`） |
 | 绘制与文本 | `Painter` 纯虚接口 + Direct2D 实现；`ITextEngine` + DirectWrite 实现（`src/paint/`） |
 | XML 与热重载 | 自研 minixml（带行号错误定位）+ DOM→对象树 + mtime 轮询热重载（`src/markup/`） |
-| 控件 | `Button` / `CheckBox` / `RadioGroup` / `ComboBox` / `TextBlock` / `TextBox` / `Slider` / `ListBox` / `DataGrid`（可编辑）/ `DatePicker` / `LogView` / `Separator` / `ImageView` / `RoiImageBox` / `ContextMenu` / `Tooltip`；图表族 `LineChart`（含 SPC 参考线）/ `BarChart` / `Gauge` / `StatCard` / `StatusLight` / `ProgressRing`（`src/ui/controls/`） |
+| 控件 | `Button` / `CheckBox` / `RadioGroup` / `ComboBox` / `TextBlock` / `TextBox` / `Slider` / `ListBox` / `DataGrid`（可编辑）/ `DatePicker` / `LogView` / `Separator` / `ImageView` / `RoiImageBox` / `PointCloudView` / `ContextMenu` / `Tooltip`；图表族 `LineChart`（含 SPC 参考线）/ `BarChart` / `Gauge` / `StatCard` / `StatusLight` / `ProgressRing`（`src/ui/controls/`） |
 | 容器 | `VStack` / `HStack` / `WrapPanel` / `Grid` / `GroupBox` / `ScrollViewer` / `Splitter` / `ModalOverlay`（`src/ui/containers/`） |
 | 主题 | 19 个语义令牌 + 4 套配色（`macos-light` / `dark` / `csharp-default` / `vscode-dark`），F2 循环切换 |
 | 数据绑定 | `{Binding Path=x, Mode=TwoWay}`：多级路径 / Converter / UpdateSourceTrigger / 命令 / 错误流 / 集合绑定（`ObservableList`） |
@@ -92,7 +92,7 @@ cmake --build build --config Release
 
 ---
 
-## 示例程序（16 个）
+## 示例程序（17 个）
 
 | 程序 | 演示内容 |
 |---|---|
@@ -112,6 +112,7 @@ cmake --build build --config Release
 | `grid_demo.exe` | Grid 行列布局 + 跨行跨列 |
 | `p5_demo.exe` | 绑定完善：多级路径 / Converter / 命令 / 错误流 |
 | `invoke_demo.exe` | 跨线程 `Application::BeginInvoke`：后台刷 UI / 长任务不卡界面 / 100 任务高频派发 |
+| `pointcloud_demo.exe` | 点云显示：`PointCloudView` 轨道相机 / 左键旋转 / 右键平移 / 滚轮缩放 / 逐点颜色（软件投影 + z-buffer 光栅化） |
 
 > 全部 demo 支持 `--theme=<名字>` 一键切主题（深色场景验证：`dashboard_demo.exe --theme=vscode-dark`）。
 > 输出目录里**只有 exe，没有 xml** —— 布局已编译进 exe。
@@ -159,7 +160,7 @@ Get-Content "$env:TEMP\wpflite.log" -Encoding UTF8
 ```
 src/            框架源码（core / meta / theme / paint / markup / ui / platform）
 include/        公共头 wplite/wplite.h
-apps/           16 个示例程序（每个一个目录，含 layout.xml）
+apps/           17 个示例程序（每个一个目录，含 layout.xml）
 cmake/          布局内嵌脚本
 tools/          辅助脚本
 docs/screenshots/  README 截图

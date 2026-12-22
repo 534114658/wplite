@@ -20,3 +20,8 @@ First public release.
 **Demos**: 16 sample apps (see README). All accept `--theme=<name>`.
 
 ## Unreleased
+
+**New**
+- `PointCloudView` control: orbit camera + software projection & z-buffer rasterization into a BGRA buffer
+  (single `DrawBitmap` per frame), optional per-point colors, left-drag rotate / right-drag pan / wheel zoom
+- `pointcloud_demo`: synthetic point cloud (helix + wave surface, 160k points) demo for `PointCloudView`
