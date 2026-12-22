@@ -176,6 +176,9 @@ bool TextBox::AcceptChar(u32 cp) const {
 
 // ---------------- 单行光标 x 缓存 ----------------
 // 每个码点边界的 x 偏移，一次性算好缓存起来。
+// 宽度必须按"屏上实际画出来的字形"量：password 模式每个码点画的是遮罩字符 ●（kMaskGlyph），
+// 不是原文码点的字形。早期版本用 text 的原文测宽 → 光标/选区/点击命中全比 ● 串窄，
+// 实测 3 个字符的密码框光标压在第三个 ● 上，点击定位也偏。
 void TextBox::EnsureCaretX() const {
     if (!caretXDirty_) return;
 
@@ -184,10 +187,21 @@ void TextBox::EnsureCaretX() const {
 
     f32 x = 0.0f;
     size_t i = 0;
+    f32 maskW = -1.0f;   // 遮罩字形宽度（同一次缓存里只量一次；所有码点都是同一个 ●）
     while (i < text.size()) {
         const size_t next = NextCodepoint(text, i);
-        auto glyph = ui::MakeText(text.substr(i, next - i), fontSize, false, 0.0f);
-        x += glyph ? glyph->GetSize().w : 0.0f;
+        f32 adv = 0.0f;
+        if (password) {
+            if (maskW < 0.0f) {
+                auto glyph = ui::MakeText(kMaskGlyph, fontSize, false, 0.0f);
+                maskW = glyph ? glyph->GetSize().w : 0.0f;
+            }
+            adv = maskW;
+        } else {
+            auto glyph = ui::MakeText(text.substr(i, next - i), fontSize, false, 0.0f);
+            adv = glyph ? glyph->GetSize().w : 0.0f;
+        }
+        x += adv;
         caretX_.emplace_back(next, x);
         i = next;
     }
@@ -321,6 +335,12 @@ void TextBox::OnPropertyChanged(const char* name) {
             OnPropertyChanged("errorText");
             InvalidateVisual();
         }
+        return;
+    }
+    // 影响绘制字形宽度 / 遮罩形态的属性：单行光标 x 缓存放掉（字形不同宽度就不同）
+    if (name && (std::string(name) == "password" || std::string(name) == "fontSize")) {
+        MarkTextDirty();
+        InvalidateVisual();
     }
 }
 
