@@ -24,6 +24,7 @@ option(WPLITE_BUILD_DEMOS "构建示例程序" ON)
 # ============================================================
 set(WPLITE_SOURCES
   src/core/base.cpp
+  src/core/geom3d.cpp
   src/core/svg_path.cpp
   src/core/image_codec.cpp
   src/meta/meta.cpp
@@ -72,6 +73,7 @@ set(WPLITE_SOURCES
   src/ui/controls/roi_image_box.cpp
   src/ui/controls/roi_shape.cpp
   src/ui/controls/point_cloud_view.cpp
+src/ui/controls/mesh_view.cpp
   src/platform/win32/host.cpp
   src/platform/win32/window.cpp
   src/platform/win32/application.cpp
